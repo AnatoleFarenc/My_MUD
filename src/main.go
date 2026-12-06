@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"tap/src/client"
 	"tap/src/cli"
+	"tap/src/client"
 )
 
 func main() {
@@ -17,8 +17,16 @@ func main() {
 	fmt.Println("Connected")
 
 	defer c.Close()
-	cli.DisplayMsgs(c)
-	if err := cli.ReadInput(c); err != nil {
-		fmt.Fprintln(os.Stderr, "Input Error", err)
+
+	displayDone := cli.DisplayMsgs(c)
+	inputDone := cli.StartInput(c)
+
+	select {
+	case <- displayDone:
+		fmt.Println("\nServer closed the connection")
+	case err := <- inputDone:
+		if err != nil {
+            fmt.Fprintln(os.Stderr, "input error:", err)
+        }
 	}
 }

@@ -20,12 +20,16 @@ func DisplayMsgs(c *client.Client) <- chan struct{} {
 	return done
 }
 
-func ReadInput(c *client.Client) error {
-	scanner := bufio.NewScanner(os.Stdin)
-	fmt.Print("Message > ")
-	for scanner.Scan() {
+func StartInput(c *client.Client) <- chan error {
+	errCh := make(chan error, 1)
+	go func() {
+		scanner := bufio.NewScanner(os.Stdin)
 		fmt.Print("Message > ")
-		c.Send(scanner.Text())
-	}
-	return scanner.Err()
+		for scanner.Scan() {
+			c.Send(scanner.Text())
+			fmt.Print("Message > ")	
+		}
+		errCh <- scanner.Err()
+	}()
+	return errCh
 }
