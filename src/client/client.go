@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"fmt"
 	"net"
-	"os"
 	"sync"
 )
 
@@ -22,7 +21,7 @@ func (c *Client) writeLoop() {
 		select {
 		case cmd := <-c.outgoing:
 			if _, err := fmt.Fprintf(c.conn, "%s\n", cmd); err != nil {
-				fmt.Fprintln(os.Stderr, "Send Error:", err)
+				c.Close()
 				return
         	}
 		case <- c.done:
@@ -34,13 +33,11 @@ func (c *Client) writeLoop() {
 func (c *Client) listen(){
 	defer close(c.serv_msgs)
 	scanner := bufio.NewScanner(c.conn)
+	scanner.Buffer(make([]byte, 0, 4096), 1<<20)
 	for scanner.Scan() {
 		c.serv_msgs <- scanner.Text()
 	}
 	if err := scanner.Err(); err != nil {
-		fmt.Fprintln(os.Stderr, "Read Error:", err)
-	} else {
-		fmt.Println("Server Closed Connection")
 	}
 }
 
@@ -48,7 +45,6 @@ func (c *Client) listen(){
 func Dial (addr string) (*Client, error) {
 	conn, err := net.Dial("tcp", addr)
 	if err != nil{
-		fmt.Fprintln(os.Stderr, "Connection Failed:", err)
 		return nil, err
 	}
 	c := &Client{
