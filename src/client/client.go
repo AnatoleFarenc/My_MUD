@@ -8,12 +8,12 @@ import (
 )
 
 type Client struct {
-	conn net.Conn
-	serv_msgs chan string
+	conn       net.Conn
+	serv_msgs  chan string
 	client_msg chan string
-	outgoing chan string
-	done chan struct{}
-	once sync.Once
+	outgoing   chan string
+	done       chan struct{}
+	once       sync.Once
 }
 
 func (c *Client) writeLoop() {
@@ -23,14 +23,14 @@ func (c *Client) writeLoop() {
 			if _, err := fmt.Fprintf(c.conn, "%s\n", cmd); err != nil {
 				c.Close()
 				return
-        	}
-		case <- c.done:
+			}
+		case <-c.done:
 			return
 		}
 	}
 }
 
-func (c *Client) listen(){
+func (c *Client) listen() {
 	defer close(c.serv_msgs)
 	scanner := bufio.NewScanner(c.conn)
 	scanner.Buffer(make([]byte, 0, 4096), 1<<20)
@@ -41,18 +41,17 @@ func (c *Client) listen(){
 	}
 }
 
-
-func Dial (addr string) (*Client, error) {
+func Dial(addr string) (*Client, error) {
 	conn, err := net.Dial("tcp", addr)
-	if err != nil{
+	if err != nil {
 		return nil, err
 	}
 	c := &Client{
-		conn: conn, 
-		serv_msgs: make(chan string, 64),
+		conn:       conn,
+		serv_msgs:  make(chan string, 64),
 		client_msg: make(chan string),
-		outgoing: make(chan string),
-		done: make(chan struct{}),
+		outgoing:   make(chan string),
+		done:       make(chan struct{}),
 	}
 	go c.listen()
 	go c.writeLoop()
@@ -61,20 +60,20 @@ func Dial (addr string) (*Client, error) {
 
 func (c *Client) Close() error {
 	var err error
-	c.once.Do(func()  {
+	c.once.Do(func() {
 		close(c.done)
 		err = c.conn.Close()
 	})
 	return err
 }
 
-func (c *Client) Messages() <- chan string {
+func (c *Client) Messages() <-chan string {
 	return c.serv_msgs
 }
 
 func (c *Client) Send(cmd string) {
 	select {
 	case c.outgoing <- cmd:
-	case <- c.done:
+	case <-c.done:
 	}
 }

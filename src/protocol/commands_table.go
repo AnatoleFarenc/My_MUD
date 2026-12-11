@@ -11,17 +11,17 @@ const (
 type Source string
 
 const (
-	SourceExits		Source = "exits"
-	SourceNPCs		Source = "npcs"
-	SourcePlayers	Source = "players"
+	SourceExits     Source = "exits"
+	SourceNPCs      Source = "npcs"
+	SourcePlayers   Source = "players"
 	SourceRoomItems Source = "room_items"
 	SourceInventory Source = "inventory"
-	SourceInvites	Source = "invites"
+	SourceInvites   Source = "invites"
 )
 
 type Arg struct {
-	Name string
-	Kind ArgKind
+	Name   string
+	Kind   ArgKind
 	Values []string
 	Source Source
 }
@@ -33,7 +33,7 @@ type Command struct {
 	Sub  []Command
 }
 
-var Commands = []Command {
+var Commands = []Command{
 	{
 		Name: "CONNECT",
 		Help: "Set the player name",

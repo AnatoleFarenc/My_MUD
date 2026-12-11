@@ -82,6 +82,6 @@ func TestCloseTwiceAndSendAfterClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Close()
-	c.Close()        // must not panic
-	c.Send("LOOK")   // must not panic nor block
+	c.Close()      // must not panic
+	c.Send("LOOK") // must not panic nor block
 }

@@ -60,7 +60,7 @@ func Parse(cmd string) (Message, error) {
 	case KindEvt:
 		strEvtT, evtD, _ := strings.Cut(content, " ")
 		evtT := EventType(strEvtT)
-		
+
 		if strings.TrimSpace(evtD) == "" {
 			return nil, fmt.Errorf("event %q has no data", strEvtT)
 		}

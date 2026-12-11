@@ -1,0 +1,175 @@
+package cli
+
+import (
+	"strings"
+	"tap/src/protocol"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+func (m *model) selectCurrent() {
+	level := &m.levels[len(m.levels)-1]
+	command := level.items[level.cursor]
+
+	path := append(append([]string(nil), level.path...), command.Name)
+
+	switch {
+	case len(command.Sub) > 0:
+		m.levels = append(m.levels, menuLevel{
+			items: command.Sub,
+			path:  path,
+		})
+	case len(command.Args) > 0:
+		m.form = &argumentForm{
+			command: path,
+			args:    command.Args,
+		}
+	default:
+		m.message = "-> " + strings.Join(path, " ")
+	}
+}
+
+func (f *argumentForm) choices() []string {
+	arg := f.args[f.current]
+	if arg.Kind == protocol.ArgEnum {
+		return arg.Values
+	}
+	return nil
+}
+
+func (m *model) updateForm(key tea.KeyMsg) {
+	f := m.form
+	arg := f.args[f.current]
+	choices := f.choices()
+
+	switch key.String() {
+	case "esc":
+		m.form = nil
+		return
+	case "up":
+		if len(choices) > 0 && f.cursor > 0 {
+			f.cursor--
+		}
+	case "down":
+		if len(choices) > 0 && f.cursor+1 < len(choices) {
+			f.cursor++
+		}
+	case "enter":
+		if len(choices) > 0 {
+			m.addArgument(choices[f.cursor])
+			return
+		}
+
+		value := strings.TrimSpace(f.input)
+		if value == "" {
+			f.err = "value not valid"
+			return
+		}
+		if arg.Kind == protocol.ArgWord &&
+			strings.ContainsAny(value, " \t\r\n") {
+			f.err = "this argument must be one word"
+			return
+		}
+
+		m.addArgument(value)
+
+	case "backspace":
+		runes := []rune(f.input)
+		if len(choices) == 0 && len(runes) > 0 {
+			f.input = string(runes[:len(runes)-1])
+			f.err = ""
+		}
+
+	case " ":
+		if len(choices) == 0 {
+			f.input += " "
+			f.err = ""
+		}
+
+	default:
+		if len(choices) == 0 && key.Type == tea.KeyRunes {
+			f.input += string(key.Runes)
+			f.err = ""
+		}
+	}
+}
+
+func (m *model) addArgument(value string) {
+	f := m.form
+	f.values = append(f.values, value)
+	f.current++
+	f.cursor = 0
+	f.input = ""
+	f.err = ""
+
+	if f.current == len(f.args) {
+		parts := append(append([]string(nil), f.command...), f.values...)
+		m.message = "-> " + strings.Join(parts, " ")
+		m.form = nil
+	}
+}
+
+func (m *model) moveMenu(key string) {
+	if len(m.levels) == 0 {
+		return
+	}
+
+	level := &m.levels[len(m.levels)-1]
+	if len(level.items) == 0 {
+		return
+	}
+
+	switch key {
+	case "up", "k":
+		if level.cursor-cols >= 0 {
+			level.cursor -= cols
+		} else {
+			col := level.cursor % cols
+			last := len(level.items) - 1
+			level.cursor = last - (last-col)%cols
+		}
+	case "down", "j":
+		if level.cursor+cols < len(level.items) {
+			level.cursor += cols
+		} else {
+			level.cursor %= cols
+		}
+	case "left", "h":
+		if level.cursor%cols > 0 {
+			level.cursor--
+		}
+	case "right", "l":
+		if level.cursor%cols < cols-1 && level.cursor+1 < len(level.items) {
+			level.cursor++
+		}
+	}
+}
+
+func (m model) handleKeys(msg tea.Msg) (tea.Model, tea.Cmd) {
+	key, ok := msg.(tea.KeyMsg)
+	if !ok {
+		return m, nil
+	}
+	if key.String() == "ctrl+c" {
+		return m, tea.Quit
+	}
+	if m.form != nil {
+		m.updateForm(key)
+		return m, nil
+	}
+
+	switch key.String() {
+	case "q":
+		return m, tea.Quit
+	case "enter":
+		m.selectCurrent()
+	case "esc":
+		if len(m.levels) > 1 {
+			m.levels = m.levels[:len(m.levels)-1]
+		}
+	default:
+		m.moveMenu(key.String())
+	}
+	return m, nil
+
+}

@@ -1,0 +1,11 @@
+# Go build output
+/bin/
+/build/
+/dist/
+*.exe
+*.test
+
+# Test and coverage reports
+*.out
+*.prof
+coverage.html

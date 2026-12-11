@@ -30,15 +30,15 @@ func startFakeServer(t *testing.T, script func(conn net.Conn)) string {
 }
 
 type step struct {
-	want protocol.Message
+	want    protocol.Message
 	wantErr bool
 }
 
 func TestIntegrationClientParser(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		writes []string
-		steps []step
+		steps  []step
 	}{
 		{
 			name: "normal sequence keep order",
@@ -53,7 +53,7 @@ func TestIntegrationClientParser(t *testing.T) {
 				{want: protocol.ErrMsg{Code: 404, Text: "not found"}},
 			},
 		},
-	{
+		{
 			name: "invalid line in the middle does not stop the stream",
 			writes: []string{
 				"OK a\n",
