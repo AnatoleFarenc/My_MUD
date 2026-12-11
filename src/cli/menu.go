@@ -8,19 +8,19 @@ import (
 )
 
 func (m *model) selectCurrent() {
-	level := &m.levels[len(m.levels)-1]
+	level := &m.menu.levels[len(m.menu.levels)-1]
 	command := level.items[level.cursor]
 
 	path := append(append([]string(nil), level.path...), command.Name)
 
 	switch {
 	case len(command.Sub) > 0:
-		m.levels = append(m.levels, menuLevel{
+		m.menu.levels = append(m.menu.levels, menuLevel{
 			items: command.Sub,
 			path:  path,
 		})
 	case len(command.Args) > 0:
-		m.form = &argumentForm{
+		m.menu.form = &argumentForm{
 			command: path,
 			args:    command.Args,
 		}
@@ -38,13 +38,13 @@ func (f *argumentForm) choices() []string {
 }
 
 func (m *model) updateForm(key tea.KeyMsg) {
-	f := m.form
+	f := m.menu.form
 	arg := f.args[f.current]
 	choices := f.choices()
 
 	switch key.String() {
 	case "esc":
-		m.form = nil
+		m.menu.form = nil
 		return
 	case "up":
 		if len(choices) > 0 && f.cursor > 0 {
@@ -95,7 +95,7 @@ func (m *model) updateForm(key tea.KeyMsg) {
 }
 
 func (m *model) addArgument(value string) {
-	f := m.form
+	f := m.menu.form
 	f.values = append(f.values, value)
 	f.current++
 	f.cursor = 0
@@ -105,16 +105,16 @@ func (m *model) addArgument(value string) {
 	if f.current == len(f.args) {
 		parts := append(append([]string(nil), f.command...), f.values...)
 		m.message = "-> " + strings.Join(parts, " ")
-		m.form = nil
+		m.menu.form = nil
 	}
 }
 
 func (m *model) moveMenu(key string) {
-	if len(m.levels) == 0 {
+	if len(m.menu.levels) == 0 {
 		return
 	}
 
-	level := &m.levels[len(m.levels)-1]
+	level := &m.menu.levels[len(m.menu.levels)-1]
 	if len(level.items) == 0 {
 		return
 	}
@@ -145,15 +145,11 @@ func (m *model) moveMenu(key string) {
 	}
 }
 
-func (m model) handleKeys(msg tea.Msg) (tea.Model, tea.Cmd) {
-	key, ok := msg.(tea.KeyMsg)
-	if !ok {
-		return m, nil
-	}
+func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if key.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
-	if m.form != nil {
+	if m.menu.form != nil {
 		m.updateForm(key)
 		return m, nil
 	}
@@ -164,8 +160,8 @@ func (m model) handleKeys(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case "enter":
 		m.selectCurrent()
 	case "esc":
-		if len(m.levels) > 1 {
-			m.levels = m.levels[:len(m.levels)-1]
+		if len(m.menu.levels) > 1 {
+			m.menu.levels = m.menu.levels[:len(m.menu.levels)-1]
 		}
 	default:
 		m.moveMenu(key.String())

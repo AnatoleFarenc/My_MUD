@@ -22,10 +22,14 @@ type argumentForm struct {
 	err     string
 }
 
-type model struct {
+type menuModel struct {
 	levels  []menuLevel
 	form    *argumentForm
+}
+
+type model struct {
 	message string
+	menu	menuModel
 	width   int
 	height  int
 }
@@ -44,31 +48,35 @@ func box(title, body string, w, h int, active bool) string {
 	if active {
 		border = bright
 	}
+	content := body
+	if title != ""{
+		content = title + "\n" + body
+	}
 	return lipgloss.NewStyle().
 		Border(lipgloss.NormalBorder()).
 		BorderForeground(border).
 		Padding(0, 1).
-		Width(w).Height(h).
-		MaxWidth(w + 2).MaxHeight(h + 2).
-		Render(title + "\n" + body)
+		Width(w - margePanelW).Height(h - margePanelH).
+		MaxWidth(w).MaxHeight(h).
+		Render(content)
 }
 
 func (m model) viewMenu() []string {
 	activeForm := false
 	activeCommand := false
-	if m.form != nil {
+	if m.menu.form != nil {
 		activeForm = true
 	}
 	panels := []string(nil)
 
-	for idx, level := range m.levels {
-		if idx == len(m.levels)-1 && !activeForm {
+	for idx, level := range m.menu.levels {
+		if idx == len(m.menu.levels)-1 && m.menu.form == nil {
 			activeCommand = true
 		}
 		panels = append(panels, renderMenu(level, activeCommand))
 	}
-	if m.form != nil {
-		panels = append(panels, renderForm(m.form, activeForm))
+	if m.menu.form != nil {
+		panels = append(panels, renderForm(m.menu.form, activeForm))
 	}
 	startVisible := max(0, len(panels)-maxVisibleMenu) 
 	return panels[startVisible:]

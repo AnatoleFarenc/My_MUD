@@ -13,7 +13,7 @@ func renderMenu(level menuLevel, active bool) string {
 
 		for col := 0; col < cols && row+col < len(level.items); col++ {
 			index := row + col
-			label := fmt.Sprintf("%-12s", level.items[index].Name)
+			label := fmt.Sprintf("%-10s", level.items[index].Name)
 
 			if index == level.cursor && active {
 				cells = append(cells, selected.Render("> "+label))

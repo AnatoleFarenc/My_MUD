@@ -6,7 +6,7 @@ import (
 	"tap/src/protocol"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	// "github.com/charmbracelet/lipgloss"
 )
 
 func (m model) Init() tea.Cmd { return nil }
@@ -23,17 +23,26 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) View() string {
-	var panels = m.viewMenu()
+	if m.width == 0 {
+		return ""
+	} else if m.width < windowMinW || m.height < windowMinH {
+		return fmt.Sprintf("terminal too small (%dx%d min), now %dx%d", windowMinW, windowMinH, m.width, m.height)
+	}
+	// var panels = m.viewMenu()
 
-	help := dim.Render("flèches: déplacer   enter: choisir   esc: retour   q: quitter")
-	return m.message + "\n" +
-		lipgloss.JoinHorizontal(lipgloss.Top, panels...) +
-		"\n" + help
+	// help := dim.Render("flèches: déplacer   enter: choisir   esc: retour   q: quitter")
+	// return m.message + "\n" +
+	// 	lipgloss.JoinHorizontal(lipgloss.Top, panels...) +
+	// 	"\n" + help
+
+	return m.previewLayout()
 }
 
 func Start() {
 	initial := model{
-		levels: []menuLevel{{items: protocol.Commands}},
+		menu: menuModel{
+			levels: []menuLevel{{items: protocol.Commands}},
+		},
 	}
 	if _, err := tea.NewProgram(initial, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
