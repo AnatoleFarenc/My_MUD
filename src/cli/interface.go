@@ -22,14 +22,24 @@ type argumentForm struct {
 	err     string
 }
 
+type worldModel struct {
+	moveDir	string
+}
+
 type menuModel struct {
 	levels  []menuLevel
 	form    *argumentForm
 }
 
+type chatModel struct {
+	outputMessage	[]string
+	inputMessage	string
+}
+
 type model struct {
 	message string
 	menu	menuModel
+	world	worldModel
 	width   int
 	height  int
 }
