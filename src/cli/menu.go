@@ -144,28 +144,3 @@ func (m *model) moveMenu(key string) {
 		}
 	}
 }
-
-func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if key.String() == "ctrl+c" {
-		return m, tea.Quit
-	}
-	if m.menu.form != nil {
-		m.updateForm(key)
-		return m, nil
-	}
-
-	switch key.String() {
-	case "q":
-		return m, tea.Quit
-	case "enter":
-		m.selectCurrent()
-	case "esc":
-		if len(m.menu.levels) > 1 {
-			m.menu.levels = m.menu.levels[:len(m.menu.levels)-1]
-		}
-	default:
-		m.moveMenu(key.String())
-	}
-	return m, nil
-
-}

@@ -34,7 +34,7 @@ func (m model) previewLayout() string {
 				Width(maxVisibleMenu * panelW).
 				Height(panelH).
 				Render(lipgloss.JoinHorizontal(lipgloss.Top, menuPanels...))
-    text := box(fmt.Sprintf(""), m.message, textW, panelH, false)
+    text := box("", m.message, textW, panelH, false)
     status := box("STATUS", "", statusW, panelH, false)
     bottom := lipgloss.JoinHorizontal(lipgloss.Top, menuZone, text, status)
 

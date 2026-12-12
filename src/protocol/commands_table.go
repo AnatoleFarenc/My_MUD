@@ -20,10 +20,11 @@ const (
 )
 
 type Arg struct {
-	Name   string
-	Kind   ArgKind
-	Values []string
-	Source Source
+	Name   		string
+	Kind   		ArgKind
+	Values 		[]string
+	Source 		Source
+	Optional	bool
 }
 
 type Command struct {
@@ -32,6 +33,8 @@ type Command struct {
 	Args []Arg
 	Sub  []Command
 }
+
+var direction = []string{"north", "south", "east", "west"}
 
 var Commands = []Command{
 	{
@@ -46,11 +49,10 @@ var Commands = []Command{
 	{
 		Name: "MOVE",
 		Help: "Move to an adjacent room",
-		Args: []Arg{{Name: "direction", Kind: ArgWord, Source: SourceExits}},
-	},
-	{
-		Name: "QUIT",
-		Help: "Close the connection",
+		Args: []Arg{
+			{Name: "direction1", Kind: ArgEnum, Values: direction},
+			{Name: "direction2", Kind: ArgEnum, Values: direction, Optional: true},
+		},
 	},
 	{
 		Name: "CHAT",
@@ -124,5 +126,9 @@ var Commands = []Command{
 	{
 		Name: "QUESTS",
 		Help: "List your active and finished quests",
+	},
+	{
+		Name: "QUIT",
+		Help: "Close the connection",
 	},
 }
