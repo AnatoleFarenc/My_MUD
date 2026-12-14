@@ -1,0 +1,96 @@
+npcs:
+  lake_presence:
+    name: "Presence of the Lake"
+    role: "quest_giver"
+    description: "A still, pale reflection rippling across the dark water."
+    quest_id: "path_of_grief"
+    stats:
+      hp: 100
+      hostile: false
+    dialogue:
+      quest_offer:
+        - "She is still here... just beneath the surface."
+        - "Take the blade by the shore. Bring me what remains of her: the Heads of Wrath, the Hands of the Bargaining, and the Heart of Sorrows."
+      quest_in_progress:
+        - "The water waits. You haven't brought all the pieces yet."
+      quest_complete:
+        - "I know she's gone and she's not coming back... I just need to see her one last time."
+
+  bargainer:
+    name: "The Bargainer"
+    role: "quest_giver"
+    description: "A hunched silhouette resting its hands on an old rusted scale."
+    quest_id: "promise_without_value"
+    stats:
+      hp: 50
+      hostile: false
+    dialogue:
+      quest_offer:
+        - "Everything has a price, even grief."
+        - "Bring me a Promise, and I will give you my Hands."
+      quest_in_progress:
+        - "No Promise, no trade. The scale must balance."
+      quest_complete:
+        - "A hollow promise for hollow hands. Fair enough."
+
+  the_lost:
+    name: "The Lost One"
+    role: "enemy"
+    description: "A wandering husk whispering fragments of forgotten anger."
+    stats:
+      hp: 25
+      attack: 5
+      hostile: true
+    dialogue:
+      default:
+        - "Don't look at the blade... don't look at yourself."
+      on_death:
+        - "Even rage fades into grey..."
+
+  blind_rage:
+    name: "The Blind Rage"
+    role: "boss"
+    description: "A towering figure stained in crimson, thrashing blindly among the tombstones."
+    stats:
+      hp: 80
+      attack: 12
+      hostile: true
+    drops:
+      - "heads_of_wrath"
+    dialogue:
+      default:
+        - "Break it all! Nothing stays!"
+      on_death:
+        - "The fury collapses into silence."
+
+  ache_of_sadness:
+    name: "Ache of Sadness"
+    role: "boss"
+    description: "A motionless figure sitting in ankle-deep blue water, weeping endlessly."
+    stats:
+      hp: 70
+      attack: 10
+      hostile: true
+    drops:
+      - "heart_of_sorrows"
+    dialogue:
+      default:
+        - "..."
+      on_death:
+        - "The tears finally stop."
+
+  her:
+    name: "Her"
+    role: "boss"
+    description: "An amalgam of sorrow, wrath, and broken bargains rising from the lake."
+    stats:
+      hp: 120
+      attack: 15
+      hostile: true
+    drops:
+      - "memory"
+    dialogue:
+      default:
+        - "Let me go."
+      on_death:
+        - "Only a warm memory remains."
