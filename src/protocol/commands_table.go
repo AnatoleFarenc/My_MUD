@@ -51,7 +51,6 @@ var Commands = []Command{
 		Help: "Move to an adjacent room",
 		Args: []Arg{
 			{Name: "direction1", Kind: ArgEnum, Values: direction},
-			// {Name: "direction2", Kind: ArgEnum, Values: direction, Optional: true},
 		},
 	},
 	{

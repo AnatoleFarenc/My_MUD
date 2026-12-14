@@ -6,7 +6,6 @@
 		"tap/src/protocol"
 
 		tea "github.com/charmbracelet/bubbletea"
-		// "github.com/charmbracelet/lipgloss"
 	)
 
 	func (m model) Init() tea.Cmd { return tick() }
@@ -34,20 +33,14 @@
 		} else if m.width < windowMinW || m.height < windowMinH {
 			return fmt.Sprintf("terminal too small (%dx%d min), now %dx%d", windowMinW, windowMinH, m.width, m.height)
 		}
-		// var panels = m.viewMenu()
-
-		// help := dim.Render("flèches: déplacer   enter: choisir   esc: retour   q: quitter")
-		// return m.message + "\n" +
-		// 	lipgloss.JoinHorizontal(lipgloss.Top, panels...) +
-		// 	"\n" + help
-
 		return m.previewLayout()
 	}
 
 	func Start() {
+		commandMenu := comnandInMenu(protocol.Commands)
 		initial := model{
 			menu: menuModel{
-				levels: []menuLevel{{items: protocol.Commands}},
+				levels: []menuLevel{{items: commandMenu}},
 			},
 		}
 		if _, err := tea.NewProgram(initial, tea.WithAltScreen()).Run(); err != nil {

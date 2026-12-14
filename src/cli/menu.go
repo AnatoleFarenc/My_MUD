@@ -7,6 +7,20 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+var notInMenu = map[string]bool {"MOVE": true}
+
+func comnandInMenu(commands []protocol.Command) []protocol.Command {
+	visible := make([]protocol.Command, 0, len(commands))
+
+	for _, command := range commands {
+		if notInMenu[command.Name] {
+			continue
+		}
+		visible = append(visible, command)
+	}
+	return visible
+}
+
 func (m *model) selectCurrent() {
 	level := &m.menu.levels[len(m.menu.levels)-1]
 	command := level.items[level.cursor]
