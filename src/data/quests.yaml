@@ -1,35 +1,20 @@
 quests:
-  path_of_grief:
+  quests.path_of_grief:
     title: "The Path Of Grief"
-    giver: "lake_presence"
-    type: "deliver"
+    giver: "npc.lake_presence"
     description: "Bring the Heads of Wrath, the Hands of the Bargaining, and the Heart of Sorrows to the Presence of the Lake."
     objectives:
       - type: "deliver_item"
-        item_id: "heads_of_wrath"
+        item_id: "item.heads_of_wrath"
         count: 1
       - type: "deliver_item"
-        item_id: "hands_of_bargaining"
+        item_id: "item.hands_of_bargaining"
         count: 1
       - type: "deliver_item"
-        item_id: "heart_of_sorrows"
+        item_id: "item.heart_of_sorrows"
         count: 1
     reward:
       spawn_npc:
-        npc_id: "her"
-        location: "start"
+        npc_id: "npc.her"
+        location: "loc.start"
       message: "The lake turns green, then shatters into color. Something rises from the water..."
-
-  promise_without_value:
-    title: "A Promise Without Value"
-    giver: "bargainer"
-    type: "deliver"
-    description: "Find a Promise and trade it with The Bargainer."
-    objectives:
-      - type: "deliver_item"
-        item_id: "promise"
-        count: 1
-    reward:
-      give_items:
-        - "hands_of_bargaining"
-      message: "The Bargainer tips the scale and hands you the Hands of the Bargaining."

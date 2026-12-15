@@ -1,92 +1,80 @@
 world:
-  locations:
-    start:
-      name: "Lake Room"
-      description: "A silent dungeon room centered around a still, pale lake."
-      safe_zone: true
-      exits:
-        northeast: "alley1"
-        southeast: "alley2"
-      spawns:
-        - npc_type: "lake_presence"
-          count: 1
-      items:
-        - item_id: "white_chrysanthemums"
-          count: 1
-
-    alley1:
-      name: "The First Alley"
-      description: "A dark alley lit by flickering grey torches."
-      exits:
-        southwest: "start"
-        north: "maze_room"
-        southeast: "warth_room"
-      spawns:
-        - npc_type: "the_lost"
-          count: 2
-
-    alley2:
-      name: "The Second Alley"
-      description: "A narrow, damp alley lined with dying grey torches."
-      exits:
-        northwest: "start"
-        northeast: "warth_room"
-      spawns:
-        - npc_type: "the_lost"
-          count: 2
-
-    warth_room:
-      name: "The Room of The Blind Rage"
-      description: "A grim cemetery where drops of blood stain the weathered tombstones."
-      exits:
-        northwest: "alley1"
-        southwest: "alley2"
-        east: "jail"
-        south: "treasure_room"
-      spawns:
-        - npc_type: "blind_rage"
-          count: 1
-
-    jail:
-      name: "Jail"
-      description: "A rusted cell housing a heavy old scale with two pale hands resting upon it."
-      exits:
-        west: "warth_room"
-      spawns:
-        - npc_type: "bargainer"
-          count: 1
-
-    treasure_room:
-      name: "Treasure Room"
-      description: "A quiet stone chamber with a worn chest resting at its center."
-      exits:
-        north: "warth_room"
-      items:
-        - item_id: "health_potion"
-          count: 3
-
-    maze_room:
-      name: "Maze Room"
-      description: "A shifting labyrinth of grey stone walls."
-      exits:
-        south: "alley1"
-        northeast: "chest_room"
-        northwest: "sorrow_room"
-
-    chest_room:
-      name: "Chest Room"
-      description: "A dim room with three chests—two stand empty, while the third holds a faint glimmer."
-      exits:
-        southwest: "maze_room"
-      items:
-        - item_id: "promise"
-          count: 1
-
-    sorrow_room:
-      name: "Sorrow Room"
-      description: "A quiet chamber flooded with ankle-deep blue water, echoing with soft weeping."
-      exits:
-        southeast: "maze_room"
-      spawns:
-        - npc_type: "ache_of_sadness"
-          count: 1
+  loc.start:
+    name: "Lake Room"
+    description: "A silent dungeon room centered around a still, pale lake."
+    safe_zone: true
+    exits:
+      northeast: "loc.alley1"
+      southeast: "loc.alley2"
+    spawns:
+      - npc_type: "npc.lake_presence"
+        count: 1
+  loc.alley1:
+    name: "The First Alley"
+    description: "A dark alley lit by flickering grey torches."
+    exits:
+      southwest: "loc.start"
+      north: "loc.maze_room"
+      southeast: "loc.wrath_room"
+    spawns:
+      - npc_type: "npc.the_lost"
+        count: 2
+  loc.alley2:
+    name: "The Second Alley"
+    description: "A narrow, damp alley lined with dying grey torches."
+    exits:
+      northwest: "loc.start"
+      northeast: "loc.wrath_room"
+    spawns:
+      - npc_type: "npc.the_lost"
+        count: 2
+  loc.wrath_room:
+    name: "The Room of The Blind Rage"
+    description: "A grim cemetery where drops of blood stain the weathered tombstones."
+    exits:
+      northwest: "loc.alley1"
+      southwest: "loc.alley2"
+      east: "loc.jail"
+      south: "loc.treasure_room"
+    spawns:
+      - npc_type: "npc.blind_rage"
+        count: 1
+  loc.jail:
+    name: "Jail"
+    description: "A rusted cell housing a heavy old scale with two pale hands resting upon it."
+    exits:
+      west: "loc.wrath_room"
+    spawns:
+      - npc_type: "npc.bargainer"
+        count: 1
+  loc.treasure_room:
+    name: "Treasure Room"
+    description: "A quiet stone chamber with a worn chest resting at its center."
+    exits:
+      north: "loc.wrath_room"
+    items:
+      - item_id: "item.health_potion"
+        count: 3
+  loc.maze_room:
+    name: "Maze Room"
+    description: "A shifting labyrinth of grey stone walls."
+    exits:
+      south: "loc.alley1"
+      northeast: "loc.chest_room"
+      northwest: "loc.sorrow_room"
+  loc.chest_room:
+    name: "Chest Room"
+    description: "A dim room with three chests—two stand empty, while the third holds a faint glimmer."
+    exits:
+      southwest: "loc.maze_room"
+    items:
+      - item_id: "item.promise"
+        count: 1
+  loc.sorrow_room:
+    name: "Sorrow Room"
+    description: "A quiet chamber flooded with ankle-deep blue water, echoing with soft weeping."
+    exits:
+      southeast: "loc.maze_room"
+    spawns:
+      - npc_type: "npc.ache_of_sadness"
+        count: 1

@@ -1,5 +1,5 @@
 npcs:
-  lake_presence:
+  npc.lake_presence:
     name: "Presence of the Lake"
     role: "quest_giver"
     description: "A still, pale reflection rippling across the dark water."
@@ -16,24 +16,26 @@ npcs:
       quest_complete:
         - "I know she's gone and she's not coming back... I just need to see her one last time."
 
-  bargainer:
+  npc.bargainer:
     name: "The Bargainer"
-    role: "quest_giver"
+    role: "merchant"
     description: "A hunched silhouette resting its hands on an old rusted scale."
     quest_id: "promise_without_value"
     stats:
       hp: 50
       hostile: false
     dialogue:
-      quest_offer:
-        - "Everything has a price, even grief."
-        - "Bring me a Promise, and I will give you my Hands."
-      quest_in_progress:
-        - "No Promise, no trade. The scale must balance."
-      quest_complete:
-        - "A hollow promise for hollow hands. Fair enough."
+      default:
+        - "So... u want something? i have a lot to offer"
+    selling:
+      - item.heads_of_wrath:
+          price:
+            item.promise: 1
+      - item.health_potion:
+          price:
+            item.promise: 1
 
-  the_lost:
+  npc.the_lost:
     name: "The Lost One"
     role: "enemy"
     description: "A wandering husk whispering fragments of forgotten anger."
@@ -47,7 +49,7 @@ npcs:
       on_death:
         - "Even rage fades into grey..."
 
-  blind_rage:
+  npc.blind_rage:
     name: "The Blind Rage"
     role: "boss"
     description: "A towering figure stained in crimson, thrashing blindly among the tombstones."
@@ -56,14 +58,14 @@ npcs:
       attack: 12
       hostile: true
     drops:
-      - "heads_of_wrath"
+      - "item.heads_of_wrath"
     dialogue:
       default:
         - "Break it all! Nothing stays!"
       on_death:
         - "The fury collapses into silence."
 
-  ache_of_sadness:
+  npc.ache_of_sadness:
     name: "Ache of Sadness"
     role: "boss"
     description: "A motionless figure sitting in ankle-deep blue water, weeping endlessly."
@@ -72,14 +74,14 @@ npcs:
       attack: 10
       hostile: true
     drops:
-      - "heart_of_sorrows"
+      - "item.heart_of_sorrows"
     dialogue:
       default:
         - "..."
       on_death:
         - "The tears finally stop."
 
-  her:
+  npc.her:
     name: "Her"
     role: "boss"
     description: "An amalgam of sorrow, wrath, and broken bargains rising from the lake."
@@ -88,7 +90,7 @@ npcs:
       attack: 15
       hostile: true
     drops:
-      - "memory"
+      - "item.memory"
     dialogue:
       default:
         - "Let me go."

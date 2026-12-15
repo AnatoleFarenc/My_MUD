@@ -1,45 +1,45 @@
 items:
-  health_potion:
+  item.health_potion:
     name: "Health Potion"
     description: "A dim vial that restores 30 HP."
     obtainable: true
     heal: 30
 
-  white_chrysanthemums:
+  item.white_chrysanthemums:
     name: "White Chrysanthemums"
     description: "A fine ornemented sword who the reflection is just unbearable."
     obtainable: true
     damage: 5
     target: player
 
-  red_chrysanthemums:
+  item.red_chrysanthemums:
     name: "Red Chrysanthemums"
     description: "A fine ornemented sword with a bloody blade."
     obtainable: true
     damage: 30
     target: monster
 
-  promise:
+  item.promise:
     name: "Promise"
     description: "A fragile, unspoken vow—weightless yet valuable to the right hands."
     obtainable: true
 
-  heads_of_wrath:
+  item.heads_of_wrath:
     name: "Heads of Wrath"
     description: "A remnant torn from The Blind Rage, pulsing with crimson heat."
     obtainable: true
 
-  hands_of_bargaining:
+  item.hands_of_bargaining:
     name: "Hands of the Bargaining"
     description: "Pale, outstretched hands traded away by The Bargainer."
     obtainable: true
 
-  heart_of_sorrows:
+  item.heart_of_sorrows:
     name: "Heart of Sorrows"
     description: "A cold, tear-soaked heart left behind by the Ache of Sadness."
     obtainable: true
 
-  memory:
+  item.memory:
     name: "Memory"
     description: "A warm fragment of what once was—and the strength to move forward."
     obtainable: true
