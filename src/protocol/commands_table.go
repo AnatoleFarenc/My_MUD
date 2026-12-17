@@ -20,11 +20,11 @@ const (
 )
 
 type Arg struct {
-	Name   		string
-	Kind   		ArgKind
-	Values 		[]string
-	Source 		Source
-	Optional	bool
+	Name     string
+	Kind     ArgKind
+	Values   []string
+	Source   Source
+	Optional bool
 }
 
 type Command struct {

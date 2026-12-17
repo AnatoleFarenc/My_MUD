@@ -2,6 +2,8 @@ package cli
 
 import (
 	"tap/src/protocol"
+	"tap/src/view"
+	"tap/src/world"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -23,27 +25,29 @@ type argumentForm struct {
 }
 
 type worldModel struct {
-	moveDir	string
+	state *world.State
+	scene 	*view.Scene
+	pending  world.Action
+	turnWait int
 }
 
 type menuModel struct {
-	levels  []menuLevel
-	form    *argumentForm
+	levels []menuLevel
+	form   *argumentForm
 }
 
 type chatModel struct {
-	outputMessage	[]string
-	inputMessage	string
+	outputMessage []string
+	inputMessage  string
 }
 
 type model struct {
 	message string
-	menu	menuModel
-	world	worldModel
+	menu    menuModel
+	world   worldModel
 	width   int
 	height  int
 }
-
 
 var (
 	bright   = lipgloss.Color("#d4d4d4")
@@ -59,7 +63,7 @@ func box(title, body string, w, h int, active bool) string {
 		border = bright
 	}
 	content := body
-	if title != ""{
+	if title != "" {
 		content = title + "\n" + body
 	}
 	return lipgloss.NewStyle().
@@ -88,6 +92,6 @@ func (m model) viewMenu() []string {
 	if m.menu.form != nil {
 		panels = append(panels, renderForm(m.menu.form, activeForm))
 	}
-	startVisible := max(0, len(panels)-maxVisibleMenu) 
+	startVisible := max(0, len(panels)-maxVisibleMenu)
 	return panels[startVisible:]
 }

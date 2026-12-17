@@ -7,16 +7,15 @@ import (
 type focus int
 
 const (
-	focusWorld focus = iota +1
+	focusWorld focus = iota + 1
 	focusMenu
 	focusChat
-
 )
 
 var currentFocus = focusWorld
 
 func (m model) getFocus(k tea.KeyMsg) focus {
-	switch k.String(){
+	switch k.String() {
 	case " ":
 		if currentFocus == focusWorld {
 			currentFocus = focusMenu

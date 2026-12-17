@@ -7,7 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-var notInMenu = map[string]bool {"MOVE": true}
+var notInMenu = map[string]bool{"MOVE": true}
 
 func comnandInMenu(commands []protocol.Command) []protocol.Command {
 	visible := make([]protocol.Command, 0, len(commands))

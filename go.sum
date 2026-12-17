@@ -1,3 +1,5 @@
+github.com/AnatoleFarenc/3d-Term-View v0.0.0-20261214102027-1f7ba3b7f4d2 h1:NIO5tuxGl9XViStbsm30ai5pxiEFmXX6L1rTIFet2N8=
+github.com/AnatoleFarenc/3d-Term-View v0.0.0-20261214102027-1f7ba3b7f4d2/go.mod h1:dXBYVMCVrB6eluFTSdopHDbsPS+o1jkHruPKkI2WHAA=
 github.com/aymanbagabas/go-osc52/v2 v2.0.1 h1:HwpRHbFMcZLEVr42D4p7XBqjyuxQH5SMiErDT4WkJ2k=
 github.com/aymanbagabas/go-osc52/v2 v2.0.1/go.mod h1:uYgXzlJ7ZpABp8OJ+exZzJJhRNQ2ASbcXHWsFqH8hp8=
 github.com/charmbracelet/bubbletea v1.3.11 h1:WwUn0joW0ZisQUYyXsBHcl2LJTOzq9vSevGgDLe0KXk=

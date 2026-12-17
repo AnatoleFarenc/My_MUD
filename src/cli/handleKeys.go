@@ -1,14 +1,20 @@
 package cli
 
 import (
+	"strings"
+
+	"tap/src/world"
+
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-var moveKeys = map[string]string{
-    "w": "north", "up": "north",
-    "s": "south", "down": "south",
-    "a": "west",  "left": "west",
-    "d": "east",  "right": "east",
+var moveKeys = map[string]world.Action{
+	"w": world.Walk{Quarter: 0}, "up": world.Walk{Quarter: 0},
+	"d": world.Walk{Quarter: 1}, "right": world.Walk{Quarter: 1},
+	"s": world.Walk{Quarter: 2}, "down": world.Walk{Quarter: 2},
+	"a": world.Walk{Quarter: 3}, "left": world.Walk{Quarter: 3},
+	"q": world.Turn{Clockwise: false},
+	"e": world.Turn{Clockwise: true},
 }
 
 func (m model) handleMenuKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -26,25 +32,56 @@ func (m model) handleMenuKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) playerMove(key tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if _, ok := moveKeys[key.String()]; ok {
-		m.world.moveDir = moveKeys[key.String()]
+	if act, ok := moveKeys[key.String()]; ok {
+		m.world.pending = act
 	}
 	return m, nil
 }
 
+func (m model) onMoveTick() (tea.Model, tea.Cmd) {
+	cmds := []tea.Cmd{tick()}
+
+	if m.world.state == nil {
+		return m, tea.Batch(cmds...)
+	}
+	if m.world.turnWait > 0 {
+		m.world.turnWait--
+	}
+	if a := m.world.pending; a != nil {
+		_, isTurn := a.(world.Turn)
+		if !isTurn || m.world.turnWait == 0 {
+			for _, req := range m.world.state.Do(a) {
+				cmds = append(cmds, m.send(req))
+			}
+			if isTurn {
+				m.world.turnWait = 3
+			}
+		}
+		m.world.pending = nil
+	}
+	return m, tea.Batch(cmds...)
+}
+func (m *model) send(r world.Request) tea.Cmd {
+	m.message = "-> " + strings.TrimSpace(r.Name+" "+strings.Join(r.Args, " "))
+	return nil
+}
+
+func (m model) viewFrame(viewW, topH int) string {
+	return m.world.scene.Frame(viewW-4, topH-2, m.world.state)
+}
+
 func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if key.String() == "ctrl+c"{
+	if key.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
 	focus := m.getFocus(key)
-	if key.String() == "q" && focus != focusChat{
-		return m, tea.Quit
-	} 
+	// if key.String() == "q" && focus != focusChat {
+	// 	return m, tea.Quit
+	// }
 	if m.menu.form != nil {
 		m.updateForm(key)
 		return m, nil
 	}
-
 
 	switch focus {
 	case focusWorld:
@@ -55,7 +92,7 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case focusChat:
 		m.message = "Chat"
 	}
-	
+
 	return m, nil
 
 }

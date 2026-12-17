@@ -3,6 +3,7 @@ module tap
 go 1.27.4
 
 require (
+	github.com/AnatoleFarenc/3d-Term-View v0.0.0-20261214102027-1f7ba3b7f4d2
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/lipgloss v1.1.1
 )

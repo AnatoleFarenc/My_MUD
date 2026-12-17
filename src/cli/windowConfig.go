@@ -1,18 +1,18 @@
 package cli
 
-//Window
+// Window
 const (
 	windowMinW = 96
 	windowMinH = 24
 )
 
-//Menu
+// Menu
 const (
-	cols = 2
+	cols           = 2
 	maxVisibleMenu = 2
-	panelW = 30
-	panelH = 11
-	margePanelW = 2
-	margePanelH = 2
-	titleMenu = "Commands"
+	panelW         = 30
+	panelH         = 11
+	margePanelW    = 2
+	margePanelH    = 2
+	titleMenu      = "Commands"
 )
