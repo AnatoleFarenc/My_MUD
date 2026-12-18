@@ -1,4 +1,4 @@
-package main
+package Structure
 
 type DataGame struct {
 	Items    Items

@@ -1,15 +1,14 @@
-package main
+package Parsing
 
 import (
 	"fmt"
 	"log"
 	"os"
-	Constant "tap"
-
+	"mud/src/structure"
 	"gopkg.in/yaml.v3"
 )
 
-func getContent(paths []string, conf *DataGame) {
+func GetContent(paths []string, conf *Structure.DataGame) {
 	var raws [][]byte
 	for _, path := range paths {
 		data, err := os.ReadFile(path)
@@ -18,10 +17,10 @@ func getContent(paths []string, conf *DataGame) {
 		}
 		raws = append(raws, data)
 	}
-	item := Items{}
-	npc := ListNpcs{}
-	quests := Quests{}
-	rooms := Rooms{}
+	item := Structure.Items{}
+	npc := Structure.ListNpcs{}
+	quests := Structure.Quests{}
+	rooms := Structure.Rooms{}
 	errs := []error{
 		yaml.Unmarshal(raws[0], &item),
 		yaml.Unmarshal(raws[1], &npc),
@@ -39,7 +38,7 @@ func getContent(paths []string, conf *DataGame) {
 	conf.Rooms = rooms
 }
 
-func validate(data *DataGame) error {
+func Validate(data *Structure.DataGame) error {
 	if len(data.Rooms.Rooms) == 0 {
 		return fmt.Errorf("world has no rooms")
 	}
@@ -135,19 +134,4 @@ func validate(data *DataGame) error {
 	}
 
 	return nil
-}
-
-func main() {
-	paths := []string{
-		Constant.Path_item,
-		Constant.Path_npcs,
-		Constant.Path_quests,
-		Constant.Path_rooms,
-	}
-	data := DataGame{}
-	getContent(paths, &data)
-	if err := validate(&data); err != nil {
-		log.Fatalf("invalid world data: %v", err)
-	}
-	fmt.Println("World data loaded and validated successfully!")
 }

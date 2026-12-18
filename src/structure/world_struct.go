@@ -1,8 +1,9 @@
-package main
+package Structure
+
 
 type Player struct{
-    Pos []int
-    C_room Rooms
+    Pos []float32
+    C_room Room
     Equip Item
     Health int
     Group []Player
@@ -11,7 +12,7 @@ type Player struct{
 }
 
 type World struct{
-    Data_game Data_Game
+    Data_game DataGame
     // varaible qui contient un dictionnaire qui avec la clee (player_id) donne la classe joueur qui a ete cree pour lui
     List_play map[string]Player
 }
