@@ -5,7 +5,6 @@ import (
 	"os"
 
 	"tap/src/protocol"
-	"tap/src/sim"
 	"tap/src/view"
 	"tap/src/world"
 
@@ -15,7 +14,6 @@ import (
 const (
 	defaultConfig string = "assets/view/config/config_donjon.json"
 )
-
 
 func (m model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tick()}
@@ -35,8 +33,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case moveTickMsg:
 		return m.onMoveTick()
 	case worldEventMsg:
+		if n, ok := msg.ev.(world.Notice); ok {
+			m.message = n.Text
+		}
 		if m.world.state != nil {
 			m.world.state.Apply(msg.ev)
+		}
+		if m.link == nil {
+			return m, nil
 		}
 		return m, waitEvent(m.link.Events())
 	}
@@ -61,11 +65,8 @@ func Start() {
 	state := world.NewState(scene.Collider())
 	state.Apply(scene.Start())
 	commandMenu := comnandInMenu(protocol.Commands)
-	link := sim.New(sim.Default())
-	defer link.Close()
 	initial := model{
 		world: worldModel{scene: scene, state: state},
-		link: link,
 		menu: menuModel{
 			levels: []menuLevel{{items: commandMenu}},
 		},
