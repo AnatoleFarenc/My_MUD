@@ -15,6 +15,7 @@ var moveKeys = map[string]world.Action{
 	"a": world.Walk{Quarter: 3}, "left": world.Walk{Quarter: 3},
 	"q": world.Turn{Clockwise: false},
 	"e": world.Turn{Clockwise: true},
+	"f": world.Interact{},
 }
 
 func (m model) handleMenuKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -62,7 +63,10 @@ func (m model) onMoveTick() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 func (m *model) send(r world.Request) tea.Cmd {
-	m.message = "-> " + strings.TrimSpace(r.Name+" "+strings.Join(r.Args, " "))
+	m.message = "-> " + r.Name + " " + strings.Join(r.Args, " ")
+	if m.link != nil {
+		m.link.Send(r)
+	}
 	return nil
 }
 
@@ -75,9 +79,6 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	}
 	focus := m.getFocus(key)
-	// if key.String() == "q" && focus != focusChat {
-	// 	return m, tea.Quit
-	// }
 	if m.menu.form != nil {
 		m.updateForm(key)
 		return m, nil

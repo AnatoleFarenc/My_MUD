@@ -5,8 +5,26 @@ import (
 	"tap/src/view"
 	"tap/src/world"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
+
+type Link interface {
+	Send(world.Request)
+	Events() <-chan world.Event
+}
+
+type worldEventMsg struct {ev world.Event }
+
+func waitEvent(ch <-chan world.Event) tea.Cmd {
+	return func() tea.Msg {
+		ev, ok := <- ch
+		if !ok {
+			return nil
+		}
+		return worldEventMsg{ev}
+	}
+}
 
 type menuLevel struct {
 	items  []protocol.Command
@@ -45,6 +63,7 @@ type model struct {
 	message string
 	menu    menuModel
 	world   worldModel
+	link	Link
 	width   int
 	height  int
 }

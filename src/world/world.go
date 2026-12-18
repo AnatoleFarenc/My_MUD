@@ -49,13 +49,18 @@ type State struct {
 	Self Position
 	Facing Dir
 	Others map[string]Position
+	Items map[string]Item
 	Version uint64
-
 	walls Collider
 }
 
 func NewState(c Collider) *State {
-	return &State{Others: map[string]Position{}, Facing: South, walls: c}
+	return &State{
+		Others: map[string]Position{},
+		Items: map[string]Item{},
+		Facing: South,
+		walls: c,
+	}
 }
 
 const step = 0.25

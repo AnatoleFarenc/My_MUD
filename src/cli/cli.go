@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"tap/src/protocol"
+	"tap/src/sim"
 	"tap/src/view"
 	"tap/src/world"
 
@@ -16,7 +17,13 @@ const (
 )
 
 
-func (m model) Init() tea.Cmd { return tick() }
+func (m model) Init() tea.Cmd {
+	cmds := []tea.Cmd{tick()}
+	if m.link != nil {
+		cmds = append(cmds, waitEvent(m.link.Events()))
+	}
+	return tea.Batch(cmds...)
+}
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -27,6 +34,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handleKeys(msg)
 	case moveTickMsg:
 		return m.onMoveTick()
+	case worldEventMsg:
+		if m.world.state != nil {
+			m.world.state.Apply(msg.ev)
+		}
+		return m, waitEvent(m.link.Events())
 	}
 	return m, nil
 }
@@ -49,8 +61,11 @@ func Start() {
 	state := world.NewState(scene.Collider())
 	state.Apply(scene.Start())
 	commandMenu := comnandInMenu(protocol.Commands)
+	link := sim.New(sim.Default())
+	defer link.Close()
 	initial := model{
 		world: worldModel{scene: scene, state: state},
+		link: link,
 		menu: menuModel{
 			levels: []menuLevel{{items: commandMenu}},
 		},

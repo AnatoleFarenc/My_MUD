@@ -17,6 +17,20 @@ const (
 	probeName    = "probe"
 )
 
+const (
+	itemHeight = 0.3
+	itemRadius = 0
+)
+
+var itemSprites = map[string]string{"key": "../sprites/entities/key.png"}
+
+func spriteOf(kind string) string {
+	if f, ok := itemSprites[kind]; ok {
+		return f
+	}
+	return itemSprites["key"]
+}
+
 type Scene struct {
 	cfg    *rendu.Config
 	m rendu.Map
@@ -70,24 +84,20 @@ func (s *Scene)	Frame (cols, rows int, state *world.State) string {
 func (s *Scene) sync(state *world.State) {
 	s.cam = rendu.CamPos{X: state.Self.X, Y: state.Self.Y, Angle: angleOf(state.Facing)}
  
+	want := map[string]bool{}
 	for id, p := range state.Others {
-		if s.managed[id] {
-			e := s.cfg.Entities[id]
-			e.X, e.Y = p.X, p.Y
-			continue
-		}
-		if _, taken := s.cfg.Entities[id]; taken {
-			continue
-		}
-		if err := s.cfg.AddEntity(id, playerEntity(p)); err == nil {
-			s.managed[id] = true
-		}
+		want[id] = true
+		s.place(id, playerSprite, playerHeight, playerRadius, p.X, p.Y)
 	}
- 
-	for id := range s.managed {
-		if _, here := state.Others[id]; !here {
-			delete(s.cfg.Entities, id)
-			delete(s.managed, id)
+	for id, it := range state.Items {
+		name := "item:" + id
+		want[name] = true
+		s.place(name, spriteOf(it.Kind), itemHeight, itemRadius, it.Pos.X, it.Pos.Y)
+	}
+	for name := range s.managed {
+		if !want[name] {
+			delete(s.cfg.Entities, name)
+			delete(s.managed, name)
 		}
 	}
 }
@@ -100,7 +110,24 @@ func angleOf(d world.Dir) float64 {
 		return math.Pi
 	case world.North:
 		return -math.Pi / 2
-	default: // south
+	default:
 		return math.Pi / 2
 	}
+}
+
+func (s *Scene) place(name, sprite string, h, r, x, y float64) {
+	if s.managed[name] {
+		e := s.cfg.Entities[name]
+		e.X, e.Y = x, y
+		return
+	}
+	if _, exists := s.cfg.Entities[name]; exists {
+		return
+	}
+	if err := s.cfg.AddEntity(name, rendu.Entity{
+		Sprite: sprite, X: x, Y: y, Height: h, Radius: r,
+	}); err != nil {
+		return
+	}
+	s.managed[name] = true
 }

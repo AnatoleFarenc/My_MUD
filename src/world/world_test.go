@@ -96,4 +96,40 @@ func TestApplySelfMoved(t *testing.T) {
 		t.Errorf("empty facing: %v, version %d", s.Facing, s.Version)
 	}
 }
+
+func TestInteractTakesNearest(t *testing.T) {
+	st := NewState(nil)
+	st.Apply(SelfMoved{X: 2.5, Y: 2.5, Facing: South})
+	st.Apply(ItemSpawned{ID: "far", Kind: "key", X: 2.5, Y: 3.4})
+	st.Apply(ItemSpawned{ID: "near", Kind: "key", X: 2.5, Y: 2.9})
+
+	reqs := st.Do(Interact{})
+	if len(reqs) != 1 || reqs[0].Name != "TAKE" || reqs[0].Args[0] != "near" {
+		t.Fatalf("got %+v, want TAKE near", reqs)
+	}
+}
+
+func TestInteractOutOfReach(t *testing.T) {
+	st := NewState(nil)
+	st.Apply(SelfMoved{X: 2.5, Y: 2.5, Facing: South})
+	st.Apply(ItemSpawned{ID: "k", Kind: "key", X: 5.5, Y: 2.5})
+	if reqs := st.Do(Interact{}); len(reqs) != 0 {
+		t.Fatalf("got %+v, want nothing", reqs)
+	}
+}
+
+func TestItemGone(t *testing.T) {
+	st := NewState(nil)
+	st.Apply(ItemSpawned{ID: "k", Kind: "key", X: 1.5, Y: 1.5})
+	v := st.Version
+	st.Apply(ItemGone{ID: "k"})
+	if _, ok := st.Items["k"]; ok || st.Version == v {
+		t.Fatal("the item must be removed and Version bumped")
+	}
+	v = st.Version
+	st.Apply(ItemGone{ID: "k"}) // second time: nothing changes
+	if st.Version != v {
+		t.Fatal("a second ItemGone must not bump Version")
+	}
+}
  

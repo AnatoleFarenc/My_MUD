@@ -177,3 +177,29 @@ func TestCollider(t *testing.T) {
 		}
 	}
 }
+
+func TestItemAppearsAndDisappears(t *testing.T) {
+	s, st := newTest(t)
+	base := s.Frame(80, 24, st)
+
+	st.Apply(world.ItemSpawned{ID: "k1", Kind: "key", X: 4.5, Y: 5.0})
+	if s.Frame(80, 24, st) == base {
+		t.Fatal("an item in front of the camera is not drawn")
+	}
+	st.Apply(world.ItemGone{ID: "k1"})
+	if s.Frame(80, 24, st) != base {
+		t.Fatal("the picture must come back once the item is gone")
+	}
+	if _, ok := s.cfg.Entities["item:k1"]; ok {
+		t.Error("entity left in the engine after ItemGone")
+	}
+}
+
+func TestItemDoesNotBlock(t *testing.T) {
+	s, st := newTest(t)
+	st.Apply(world.ItemSpawned{ID: "k1", Kind: "key", X: 4.5, Y: 4.5})
+	s.Frame(80, 24, st) // creates the entity
+	if !s.Collider().Walkable(4.5, 4.5) {
+		t.Fatal("an item must not block the player")
+	}
+}
