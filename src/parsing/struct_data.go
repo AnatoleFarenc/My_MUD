@@ -1,0 +1,93 @@
+package main
+
+type DataGame struct {
+	Items    Items
+	ListNpcs ListNpcs
+	Quests   Quests
+	Rooms    Rooms
+}
+
+type Items struct {
+	Items map[string]Item `yaml:"items"`
+}
+
+type Item struct {
+	Name        string `yaml:"name"`
+	Description string `yaml:"description"`
+	Obtainable  bool   `yaml:"obtainable"`
+	Heal        int    `yaml:"heal"`
+	Damage      int    `yaml:"damage"`
+	Target      string `yaml:"target"`
+}
+
+type ListNpcs struct {
+	Npcs map[string]Npc `yaml:"npcs"`
+}
+
+type Npc struct {
+	Name        string               `yaml:"name"`
+	Role        string               `yaml:"role"`
+	Description string               `yaml:"description"`
+	QuestID     string               `yaml:"quest_id"`
+	Stats       Stats                `yaml:"stats"`
+	Dialogue    map[string][]string  `yaml:"dialogue"`
+	Drops       []string             `yaml:"drops"`
+	Selling     []map[string]Selling `yaml:"selling"`
+}
+
+type Selling struct {
+	Price map[string]int `yaml:"price"`
+}
+
+type Stats struct {
+	HP      int  `yaml:"hp"`
+	Hostile bool `yaml:"hostile"`
+	Attack  int  `yaml:"attack"`
+}
+
+type Quests struct {
+	Quests map[string]Quest `yaml:"quests"`
+}
+
+type Quest struct {
+	Title       string      `yaml:"title"`
+	Giver       string      `yaml:"giver"`
+	Description string      `yaml:"description"`
+	Objectives  []Objective `yaml:"objectives"`
+	Reward      Reward      `yaml:"reward"`
+}
+
+type Objective struct {
+	Type   string `yaml:"type"`
+	ItemID string `yaml:"item_id"`
+	Count  int    `yaml:"count"`
+}
+
+type Reward struct {
+	SpawnNpc  map[string]string `yaml:"spawn_npc"`
+	GiveItems []string          `yaml:"give_items,omitempty"`
+	Message   string            `yaml:"message"`
+}
+
+type Rooms struct {
+	Rooms map[string]Room `yaml:"rooms"`
+}
+
+type Room struct {
+	Name        string            `yaml:"name"`
+	Description string            `yaml:"description"`
+	SafeZone    bool              `yaml:"safe_zone"`
+	Exits       map[string]string `yaml:"exits"`
+	Spawns      []Spawn           `yaml:"spawns"`
+	Items       []RoomDrop        `yaml:"items"`
+}
+
+type Spawn struct {
+	NpcType string `yaml:"npc_type"`
+	Count   int    `yaml:"count"`
+}
+
+type RoomDrop struct {
+	ItemID string `yaml:"item_id"`
+	Count  int    `yaml:"count"`
+}

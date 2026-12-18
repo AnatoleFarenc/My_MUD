@@ -1,4 +1,4 @@
-world:
+rooms:
   loc.start:
     name: "Lake Room"
     description: "A silent dungeon room centered around a still, pale lake."

@@ -28,7 +28,7 @@ npcs:
       default:
         - "So... u want something? i have a lot to offer"
     selling:
-      - item.heads_of_wrath:
+      - item.hands_of_bargaining:
           price:
             item.promise: 1
       - item.health_potion:
