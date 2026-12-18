@@ -45,6 +45,11 @@ type Position struct { X, Y float64}
 
 type Collider interface {Walkable(x, y float64) bool}
 
+type Notice struct {Text string}
+
+func (Notice) isEvent() {}
+
+
 type State struct {
 	Self Position
 	Facing Dir

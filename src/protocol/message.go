@@ -29,6 +29,7 @@ type EvtMsg struct {
 	Args string
 }
 
+
 func (OKMsg) isMessage()  {}
 func (ErrMsg) isMessage() {}
 func (EvtMsg) isMessage() {}

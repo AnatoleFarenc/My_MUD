@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"tap/src/protocol"
+	"tap/src/sim"
 	"tap/src/view"
 	"tap/src/world"
 
@@ -65,8 +66,11 @@ func Start() {
 	state := world.NewState(scene.Collider())
 	state.Apply(scene.Start())
 	commandMenu := comnandInMenu(protocol.Commands)
+	link := sim.New(sim.Default())
+	defer link.Close()
 	initial := model{
 		world: worldModel{scene: scene, state: state},
+		link:  link,
 		menu: menuModel{
 			levels: []menuLevel{{items: commandMenu}},
 		},
