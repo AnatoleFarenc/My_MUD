@@ -13,7 +13,7 @@ import (
 const (
 	playerSprite = "../sprites/player/player.png"
 	playerHeight = 0.45
-	playerRadius = 0.3
+	playerRadius = 0
 	probeName    = "probe"
 )
 
