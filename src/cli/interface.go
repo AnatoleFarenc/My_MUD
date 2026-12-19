@@ -63,6 +63,7 @@ type model struct {
 	message string
 	menu    menuModel
 	world   worldModel
+	confirm *confirmModel
 	link	Link
 	width   int
 	height  int
@@ -113,4 +114,9 @@ func (m model) viewMenu() []string {
 	}
 	startVisible := max(0, len(panels)-maxVisibleMenu)
 	return panels[startVisible:]
+}
+
+type confirmModel struct {
+	prompt string
+	req    world.Request
 }

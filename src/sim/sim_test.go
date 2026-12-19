@@ -46,3 +46,39 @@ func TestPatrolSteps(t *testing.T) {
 		t.Fatal("the loop does not close smoothly")
 	}
 }
+
+func waitFor(t *testing.T, s *Server, match func(world.Event) bool, what string) {
+	t.Helper()
+	timeout := time.After(time.Second)
+	for {
+		select {
+		case ev := <-s.Events():
+			if match(ev) {
+				return
+			}
+		case <-timeout:
+			t.Fatal(what)
+		}
+	}
+}
+
+func TestDoorAnnounced(t *testing.T) {
+	cfg := Default()
+	s := New(cfg)
+	defer s.Close()
+	waitFor(t, s, func(ev world.Event) bool {
+		d, ok := ev.(world.DoorSpawned)
+		return ok && d.ID == cfg.DoorID && d.Exit == cfg.DoorExit
+	}, "no DoorSpawned at start")
+}
+
+func TestMoveThroughDoor(t *testing.T) {
+	cfg := Default()
+	s := New(cfg)
+	defer s.Close()
+	s.Send(world.Request{Name: "MOVE", Args: []string{cfg.DoorExit}})
+	waitFor(t, s, func(ev world.Event) bool {
+		_, ok := ev.(world.Notice)
+		return ok
+	}, "no Notice after MOVE")
+}

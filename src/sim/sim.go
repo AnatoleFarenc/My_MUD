@@ -21,6 +21,9 @@ type Config struct {
 	ItemKind string
 	ItemAt   world.Position
 	Respawn  time.Duration // the item comes back after this delay
+	DoorID   string
+	DoorExit string 
+	DoorAt	 world.Position
 }
 
 func Default() Config {
@@ -31,6 +34,9 @@ func Default() Config {
 		ItemKind: "key",
 		ItemAt:   world.Position{X: 4.5, Y: 4.5}, // 1 cell from the start position
 		Respawn:  5 * time.Second,
+		DoorID:   "door_e",
+		DoorExit: "east",
+		DoorAt:   world.Position{X: 5.5, Y: 5.5},
 	}
 }
 
@@ -108,6 +114,8 @@ func (s *Server) run() {
 	itemHere := true
 	s.spawn()
 
+	s.emit(world.DoorSpawned{ID: s.cfg.DoorID, Exit: s.cfg.DoorExit, X: s.cfg.DoorAt.X, Y: s.cfg.DoorAt.Y})
+
 	path := patrol(s.cfg.Bot)
 	step := 0
 	if len(path) > 0 {
@@ -131,6 +139,10 @@ func (s *Server) run() {
 			p := path[step%len(path)]
 			s.emit(world.EntityMoved{ID: "bot", X: p.X, Y: p.Y})
 		case r := <-s.in:
+			if r.Name == "MOVE" && len(r.Args) == 1 && r.Args[0] == s.cfg.DoorExit {
+				// A real server would change the room: here we only prove the request arrived.
+				s.emit(world.Notice{Text: "(sim) you went through the " + s.cfg.DoorExit + " door"})
+			}
 			if r.Name == "TAKE" && len(r.Args) == 1 && r.Args[0] == s.cfg.ItemID && itemHere {
 				itemHere = false
 				s.emit(world.ItemGone{ID: s.cfg.ItemID})

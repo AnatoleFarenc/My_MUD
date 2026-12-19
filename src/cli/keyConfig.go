@@ -6,7 +6,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const moveTick = 100 * time.Microsecond
+const moveTick = 100 * time.Millisecond
 
 type moveTickMsg time.Time
 

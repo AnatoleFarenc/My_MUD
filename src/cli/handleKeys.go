@@ -49,6 +49,17 @@ func (m model) onMoveTick() (tea.Model, tea.Cmd) {
 		m.world.turnWait--
 	}
 	if a := m.world.pending; a != nil {
+		if _, isInteract := a.(world.Interact); isInteract {
+			if t, ok := m.world.state.NearestTarget(); ok && t.Kind == world.TargetDoor {
+				m.confirm = &confirmModel{
+					prompt: "Go through the " + t.Exit + " door? (y/n)",
+					req:    world.Request{Name: "MOVE", Args: []string{t.Exit}},
+				}
+				m.message = m.confirm.prompt
+				m.world.pending = nil
+				return m, tea.Batch(cmds...)
+			}
+		}
 		_, isTurn := a.(world.Turn)
 		if !isTurn || m.world.turnWait == 0 {
 			for _, req := range m.world.state.Do(a) {
@@ -78,6 +89,9 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if key.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
+	if m.confirm != nil {
+		return m.handleConfirm(key)
+	}
 	focus := m.getFocus(key)
 	if m.menu.form != nil {
 		m.updateForm(key)
@@ -96,4 +110,17 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 	return m, nil
 
+}
+
+func (m model) handleConfirm(key tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch key.String() {
+	case "y", "enter":
+		req := m.confirm.req
+		m.confirm = nil
+		return m, m.send(req)
+	case "n", "esc":
+		m.confirm = nil
+		m.message = "cancelled"
+	}
+	return m, nil
 }

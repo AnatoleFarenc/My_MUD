@@ -203,3 +203,19 @@ func TestItemDoesNotBlock(t *testing.T) {
 		t.Fatal("an item must not block the player")
 	}
 }
+
+func TestDoorIsDrawnAndDoesNotBlock(t *testing.T) {
+	s, st := newTest(t)
+	base := s.Frame(80, 24, st)
+
+	st.Apply(world.DoorSpawned{ID: "d1", Exit: "north", X: 4.5, Y: 5.0})
+	if s.Frame(80, 24, st) == base {
+		t.Fatal("a door in front of the camera is not drawn")
+	}
+	if !s.Collider().Walkable(4.5, 5.0) {
+		t.Fatal("a door must not block the player")
+	}
+	if _, ok := s.cfg.Entities["door:d1"]; !ok {
+		t.Error("door entity missing in the engine")
+	}
+}

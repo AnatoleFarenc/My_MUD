@@ -13,7 +13,7 @@ func TestMoveFree(t *testing.T) {
 	s := NewState(allow(true))
 	got := s.Do(Move{North})
  
-	want := []Request{{Name: "MOVE", Args: []string{"north"}}}
+	want := []Request{{Name: "WALK", Args: []string{"north"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("requests = %v, want %v", got, want)
 	}
@@ -130,6 +130,52 @@ func TestItemGone(t *testing.T) {
 	st.Apply(ItemGone{ID: "k"}) // second time: nothing changes
 	if st.Version != v {
 		t.Fatal("a second ItemGone must not bump Version")
+	}
+}
+
+func TestDoorSpawned(t *testing.T) {
+	s := NewState(nil)
+	ev := DoorSpawned{ID: "door_ne", Exit: "northeast", X: 14.5, Y: 2.5}
+
+	s.Apply(ev)
+	d, ok := s.Doors["door_ne"]
+	if !ok || d.Exit != "northeast" || d.Pos != (Position{14.5, 2.5}) {
+		t.Fatalf("door not stored: %v", s.Doors)
+	}
+	if s.Version != 1 {
+		t.Fatalf("version = %d, want 1", s.Version)
+	}
+
+	s.Apply(ev) // same event again
+	if s.Version != 1 {
+		t.Fatalf("an unchanged door must not bump the version, got %d", s.Version)
+	}
+}
+
+func TestNearestTargetDoor(t *testing.T) {
+	st := NewState(nil)
+	st.Apply(SelfMoved{X: 2.5, Y: 2.5, Facing: South})
+	st.Apply(DoorSpawned{ID: "door_ne", Exit: "northeast", X: 2.5, Y: 3.1})
+
+	got, ok := st.NearestTarget()
+	if !ok || got.Kind != TargetDoor || got.Exit != "northeast" {
+		t.Fatalf("got %+v, want the northeast door", got)
+	}
+	// A door never produces a request by itself: the player must confirm.
+	if reqs := st.Do(Interact{}); len(reqs) != 0 {
+		t.Fatalf("got %+v, want nothing for a door", reqs)
+	}
+}
+
+func TestNearestTargetPicksClosest(t *testing.T) {
+	st := NewState(nil)
+	st.Apply(SelfMoved{X: 2.5, Y: 2.5, Facing: South})
+	st.Apply(DoorSpawned{ID: "door", Exit: "north", X: 2.5, Y: 3.4})
+	st.Apply(ItemSpawned{ID: "key", Kind: "key", X: 2.5, Y: 2.8})
+
+	got, _ := st.NearestTarget()
+	if got.Kind != TargetItem || got.ID != "key" {
+		t.Fatalf("got %+v, want the key", got)
 	}
 }
  

@@ -18,28 +18,13 @@ func (s *State) Do(a Action) []Request {
 		}
 		return nil
 	case Interact:
-		id, ok := s.nearestItem()
-		if !ok {
+		t, ok := s.NearestTarget()
+		if !ok || t.Kind != TargetItem {
 			return nil
 		}
-		return []Request{{Name: "TAKE", Args: []string{id}}}
+		return []Request{{Name: "TAKE", Args: []string{t.ID}}}
 	}
 	return nil
-}
-
-func (s *State) nearestItem() (string, bool) {
-	best, bestD, found := "", 0.0, false
-	for id, it := range s.Items {
-		dx, dy := it.Pos.X-s.Self.X, it.Pos.Y-s.Self.Y
-		d := dx*dx + dy*dy
-		if d > reach * reach {
-			continue
-		}
-		if !found || d < bestD || (d == bestD && id < best) {
-			best, bestD, found = id, d, true
-		}
-	}
-	return best, found
 }
 
 func (s *State) stepToward(dir, face Dir) []Request {
@@ -62,7 +47,7 @@ func (s *State) stepToward(dir, face Dir) []Request {
 	if !free {
 		return nil
 	}
-	return []Request{{Name: "MOVE", Args: []string{string(dir)}}}
+	return []Request{{Name: "WALK", Args: []string{string(dir)}}}
 }
 
 
@@ -98,6 +83,12 @@ func (s *State) Apply(e Event) {
 	case ItemGone:
 		if _, ok := s.Items[e.ID]; ok {
 			delete(s.Items, e.ID)
+			s.touch()
+		}
+	case DoorSpawned:
+		d := Door{Exit: e.Exit, Pos: Position{X: e.X, Y: e.Y}}
+		if old, ok := s.Doors[e.ID]; !ok || old != d {
+			s.Doors[e.ID] = d
 			s.touch()
 		}
 	}

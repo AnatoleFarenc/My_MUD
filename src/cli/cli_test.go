@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	"tap/src/world"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestModelWithoutLink(t *testing.T) {
@@ -24,5 +26,44 @@ func TestModelWithoutLink(t *testing.T) {
 
 	if cmd := m.send(world.Request{Name: "MOVE"}); cmd != nil {
 		t.Fatal("send() returned a command without a link")
+	}
+}
+
+type fakeLink struct{ sent []world.Request }
+
+func (f *fakeLink) Send(r world.Request)       { f.sent = append(f.sent, r) }
+func (f *fakeLink) Events() <-chan world.Event { return nil }
+
+func press(t *testing.T, m model, s string) model {
+	t.Helper()
+	next, _ := m.handleKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)})
+	return next.(model)
+}
+
+func TestDoorAsksConfirmation(t *testing.T) {
+	state := world.NewState(nil)
+	state.Apply(world.SelfMoved{X: 2.5, Y: 2.5, Facing: world.South})
+	state.Apply(world.DoorSpawned{ID: "d", Exit: "northeast", X: 2.5, Y: 3.1})
+	link := &fakeLink{}
+	m := model{world: worldModel{state: state}, link: link}
+
+	m = press(t, m, "f")
+	next, _ := m.onMoveTick()
+	m = next.(model)
+	if m.confirm == nil || len(link.sent) != 0 {
+		t.Fatal("f near a door must ask first and send nothing")
+	}
+
+	m = press(t, m, "n")
+	if m.confirm != nil || len(link.sent) != 0 {
+		t.Fatal("n must cancel without sending")
+	}
+
+	m = press(t, m, "f")
+	next, _ = m.onMoveTick()
+	m = next.(model)
+	m = press(t, m, "y")
+	if len(link.sent) != 1 || link.sent[0].Name != "MOVE" || link.sent[0].Args[0] != "northeast" {
+		t.Fatalf("sent %+v, want MOVE northeast", link.sent)
 	}
 }

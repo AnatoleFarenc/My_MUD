@@ -22,6 +22,12 @@ const (
 	itemRadius = 0
 )
 
+const (
+	doorSprite = "../sprites/entities/door.png"
+	doorHeight = 0.8
+	doorRadius = 0
+)
+
 var itemSprites = map[string]string{"key": "../sprites/entities/key.png"}
 
 func spriteOf(kind string) string {
@@ -93,6 +99,11 @@ func (s *Scene) sync(state *world.State) {
 		name := "item:" + id
 		want[name] = true
 		s.place(name, spriteOf(it.Kind), itemHeight, itemRadius, it.Pos.X, it.Pos.Y)
+	}
+	for id, d := range state.Doors {
+		name := "door:" + id
+		want[name] = true
+		s.place(name, doorSprite, doorHeight, doorRadius, d.Pos.X, d.Pos.Y)
 	}
 	for name := range s.managed {
 		if !want[name] {
