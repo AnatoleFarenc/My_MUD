@@ -2,13 +2,14 @@ package Structure
 
 
 type Player struct{
-    Pos []float32
+    Pos [2]float32
     C_room Room
     Equip Item
     Health int
     Group []Player
     Quest bool
     Inventory Items
+    Username string
 }
 
 type World struct{

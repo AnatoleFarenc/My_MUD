@@ -6,6 +6,6 @@ var Path_npcs = "../data/npcs.yaml"
 var Path_quests = "../data/quests.yaml"
 var Path_rooms = "../data/rooms.yaml"
 
-var Spawn_pos = []float32{1.0, 4.0}
+var Spawn_pos = []float32{1.4, 4.4}
 var Spawn_room = "loc.start"
-var Max_health_player = 200
+var Max_health_player = 100

@@ -77,9 +77,10 @@ type Room struct {
 	Name        string            `yaml:"name"`
 	Description string            `yaml:"description"`
 	SafeZone    bool              `yaml:"safe_zone"`
+	Player_in	[]Player		  `yaml:"player_in"`
 	Exits       map[string]string `yaml:"exits"`
 	Spawns      []Spawn           `yaml:"spawns"`
-	Items       []RoomDrop        `yaml:"items"`
+	Items       map[string]RoomDrop
 }
 
 type Spawn struct {
@@ -88,6 +89,7 @@ type Spawn struct {
 }
 
 type RoomDrop struct {
-	ItemID string `yaml:"item_id"`
-	Count  int    `yaml:"count"`
+	Item 	Item
+	Count  	int
+	Pos 	[]float32
 }

@@ -3,6 +3,7 @@ rooms:
     name: "Lake Room"
     description: "A silent dungeon room centered around a still, pale lake."
     safe_zone: true
+    player_in: null
     exits:
       northeast: "loc.alley1"
       southeast: "loc.alley2"
