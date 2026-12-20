@@ -4,10 +4,12 @@ package commands
     import (
         "fmt"
         "log"
+		"strings"
+		"os"
+		"math"
         "mud/src/constant"
         "mud/src/parsing"
         "mud/src/structure"
-		"strings"
     )
 
 
@@ -28,13 +30,14 @@ func LOAD_WORLD(conf *Structure.World){
 }
 
 func ADD_PLAYER(conf *Structure.World, player_id string, username string){
+	slices := []float32{Constant.Spawn_pos[0], Constant.Spawn_pos[1]}
 	for _, pl := range conf.List_play{
 		if pl.Username == username{
 			log.Fatalf("This username: %v already exist", username)
 		}
 	}
 	player := Structure.Player{
-		Pos : Constant.Spawn_pos,
+		Pos : slices,
 		C_room : conf.Data_game.Rooms.Rooms[Constant.Spawn_room],
 		Equip : Structure.Item{},
 		Health : Constant.Max_health_player,
@@ -77,6 +80,23 @@ func LOOK(conf *Structure.World, player_id string) string {
 	return strings.Join(detail, "\n") + "\n"
 }
 
-func MOVE(conf *Structure.World, player_id string, new_pos []float32){
-
+func WALK(conf *Structure.World, player_id string, new_pos []float32) error {
+	path := "map/" + conf.List_play[player_id].C_room.Name + ".txt"
+	contenu, err := os.ReadFile(path)
+	if err != nil{
+		return err
+	}
+	carte := [][]rune{}
+	for _, line := range strings.Split(string(contenu), "\n"){
+		carte = append(carte, []rune(line))
+	}
+	if ((new_pos[0] < 0 || new_pos[1] < 0) || (len(carte) > int(math.Floor(float64(new_pos[0]))) || len(carte[int(math.Floor(float64(new_pos[0])))]) > int(math.Floor(float64(new_pos[1]))))){
+		return fmt.Errorf("The new position is out of bound")
+	}
+	if strings.ContainsRune(Constant.Blocked_char, carte[int(math.Floor(float64(new_pos[0])))][int(math.Floor(float64(new_pos[1])))]){
+		return fmt.Errorf("The new position is invalid")
+	}
+	conf.List_play[player_id].Pos[0] = new_pos[0]
+	conf.List_play[player_id].Pos[1] = new_pos[1]
+	return nil
 }
