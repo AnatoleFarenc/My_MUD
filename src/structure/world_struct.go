@@ -2,7 +2,7 @@ package Structure
 
 
 type Player struct{
-    Pos [2]float32
+    Pos []float32
     C_room Room
     Equip Item
     Health int
