@@ -10,3 +10,4 @@ var Spawn_pos = []float32{1.4, 4.4}
 var Spawn_room = "loc.start"
 var Max_health_player = 100
 var Blocked_char = "D#"
+var Dir = []string{"east", "south", "west", "north", "northeast", "southeast", "northwest", "southwest"}
