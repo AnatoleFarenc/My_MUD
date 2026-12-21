@@ -7,6 +7,9 @@ rooms:
     exits:
       northeast: "loc.alley1"
       southeast: "loc.alley2"
+    pos_exits:
+      northeast: [2.4, 1.4]
+      southeast: [1.4, 1.4]
     spawns:
       - npc_type: "npc.lake_presence"
         count: 1
@@ -17,6 +20,10 @@ rooms:
       southwest: "loc.start"
       north: "loc.maze_room"
       southeast: "loc.wrath_room"
+    pos_exits:
+      southwest: [4.4, 8.4]
+      north: [5.4, 8.4]
+      southeast: [3.4, 1.4]
     spawns:
       - npc_type: "npc.the_lost"
         count: 2
@@ -26,6 +33,9 @@ rooms:
     exits:
       northwest: "loc.start"
       northeast: "loc.wrath_room"
+    pos_exits:
+      northwest: [6.4, 8.4]
+      northeast: [7.4, 1.4]
     spawns:
       - npc_type: "npc.the_lost"
         count: 2
@@ -37,6 +47,11 @@ rooms:
       southwest: "loc.alley2"
       east: "loc.jail"
       south: "loc.treasure_room"
+    pos_exits:
+      northwest: [1.4, 11.4]
+      southwest: [2.4, 11.4]
+      east: [2.4, 1.4]
+      south: [1.4, 2.4]
     spawns:
       - npc_type: "npc.blind_rage"
         count: 1
@@ -45,6 +60,8 @@ rooms:
     description: "A rusted cell housing a heavy old scale with two pale hands resting upon it."
     exits:
       west: "loc.wrath_room"
+    pos_exits:
+      west: [5.4, 4.4]
     spawns:
       - npc_type: "npc.bargainer"
         count: 1
@@ -53,6 +70,8 @@ rooms:
     description: "A quiet stone chamber with a worn chest resting at its center."
     exits:
       north: "loc.wrath_room"
+    pos_exits:
+      north: [9.4, 4.4]
     items:
       - item_id: "item.health_potion"
         count: 3
@@ -63,11 +82,17 @@ rooms:
       south: "loc.alley1"
       northeast: "loc.chest_room"
       northwest: "loc.sorrow_room"
+    pos_exits:
+      south: [1.4, 7.4]
+      northeast: [2.4, 3.4]
+      northwest: [2.4, 11.4]
   loc.chest_room:
     name: "Chest Room"
     description: "A dim room with three chests—two stand empty, while the third holds a faint glimmer."
     exits:
       southwest: "loc.maze_room"
+    pos_exits:
+      southwest: [1.4, 9.4]
     items:
       - item_id: "item.promise"
         count: 1
@@ -76,6 +101,8 @@ rooms:
     description: "A quiet chamber flooded with ankle-deep blue water, echoing with soft weeping."
     exits:
       southeast: "loc.maze_room"
+    pos_exits:
+      southeast: [1.4, 2.4]
     spawns:
       - npc_type: "npc.ache_of_sadness"
         count: 1

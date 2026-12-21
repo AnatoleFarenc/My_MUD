@@ -7,6 +7,8 @@ package commands
 		"strings"
 		"os"
 		"math"
+		"maps"
+		"slices"
         "mud/src/constant"
         "mud/src/parsing"
         "mud/src/structure"
@@ -42,7 +44,7 @@ func ADD_PLAYER(conf *Structure.World, player_id string, username string){
 		Equip : Structure.Item{},
 		Health : Constant.Max_health_player,
 		Group : []Structure.Player{},
-		Quest : false,
+		Quest : false, // une seul quete donc false si pas commencer
 		Inventory : Structure.Items{},
 		Username: username,
 	}	
@@ -90,13 +92,30 @@ func WALK(conf *Structure.World, player_id string, new_pos []float32) error {
 	for _, line := range strings.Split(string(contenu), "\n"){
 		carte = append(carte, []rune(line))
 	}
-	if ((new_pos[0] < 0 || new_pos[1] < 0) || (len(carte) > int(math.Floor(float64(new_pos[0]))) || len(carte[int(math.Floor(float64(new_pos[0])))]) > int(math.Floor(float64(new_pos[1]))))){
+	row := int(math.Floor(float64(new_pos[0])))
+	col := int(math.Floor(float64(new_pos[1])))
+	if row < 0 || col < 0 || row >= len(carte) || col >= len(carte[row]) {
 		return fmt.Errorf("The new position is out of bound")
 	}
-	if strings.ContainsRune(Constant.Blocked_char, carte[int(math.Floor(float64(new_pos[0])))][int(math.Floor(float64(new_pos[1])))]){
+	if strings.ContainsRune(Constant.Blocked_char, carte[row][col]) {
 		return fmt.Errorf("The new position is invalid")
 	}
 	conf.List_play[player_id].Pos[0] = new_pos[0]
 	conf.List_play[player_id].Pos[1] = new_pos[1]
 	return nil
+}
+
+func MOVE(conf *Structure.World, player_id string, dir string) string {
+	if slices.Contains(Constant.Dir, dir) == false{
+		return ""
+	}
+	exit := conf.List_play[player_id].C_room
+	if slices.Contains(slices.Collect(maps.Keys(conf.Data_game.Rooms.Rooms)), exit.Exits[dir]) == false{
+		return ""
+	}
+	pl := conf.List_play[player_id]
+	pl.Pos = []float32{exit.PosExits[dir][0], exit.PosExits[dir][1]}
+	pl.C_room = conf.Data_game.Rooms.Rooms[exit.Exits[dir]]
+	conf.List_play[player_id] = pl
+	return exit.Exits[dir]
 }

@@ -78,8 +78,9 @@ type Room struct {
 	Description string            `yaml:"description"`
 	SafeZone    bool              `yaml:"safe_zone"`
 	Player_in	[]Player		  `yaml:"player_in"`
-	Exits       map[string]string `yaml:"exits"`
-	Spawns      []Spawn           `yaml:"spawns"`
+	Exits       map[string]string    `yaml:"exits"`
+	PosExits    map[string][]float32 `yaml:"pos_exits"`
+	Spawns      []Spawn              `yaml:"spawns"`
 	Items       map[string]RoomDrop
 }
 
