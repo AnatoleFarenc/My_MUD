@@ -140,3 +140,35 @@ These choices go beyond the RFC and must be documented in "Protocol Implementati
   centre of a cell is at `(column + 0.5, row + 0.5)`.
 - **Rate limit**: the client sends at most 5 `WALK` per second; the server
   counts movement in a separate flood category and aggregates its logs.
+
+  ### Extension: `WALK` (free movement inside a room)
+
+RFC 42TAP has no command for moving inside a room, only `MOVE` (change room).
+To let clients walk freely and see each other move, we add one command.
+
+    WALK <x> <y>
+
+- `x`, `y`: absolute position in room coordinates (x = column, y = row, a cell
+  centre is `index + 0.5`), two decimals.
+- **The server never answers `WALK` with `OK` or `ERR`.** Clients therefore never
+  wait for a reply, and replies to other commands stay matched in order.
+- The server validates the position (inside the room, not in a wall). If it
+  refuses it, it sends a correction: `EVT ROOM POS <user> <x> <y>`.
+- Other clients learn about movement through the same `EVT ROOM POS` event.
+- `MOVE` (room change) stays RFC-compliant and works from anywhere in the room.
+  Clients trigger it by interacting with a door entity, after a confirmation.
+
+#### Client-side rate limit (coalescing)
+
+The CLI sends at most **5 `WALK` per second** (`walkEvery = 200ms`).
+Between two sends, only the newest position is kept: positions are absolute, so
+older ones are useless. The last position of a movement is always sent, so the
+server never keeps a stale one. A pending `WALK` is discarded when a `MOVE`
+is sent, so it cannot reach the new room.
+
+Implementation: `netlink.NetLink` holds the latest line (`walk`) and a flag
+(`walkDirty`), both guarded by a mutex. `Send` overwrites them, and the single
+writer goroutine takes them on a 200 ms ticker.
+
+The server should treat `WALK` as its own flood category and drop the excess
+silently (no `ERR 429`, since `WALK` never gets a reply).
