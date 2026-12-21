@@ -1,0 +1,64 @@
+package netlink
+
+import (
+	"fmt"
+	"time"
+
+	"tap/src/protocol"
+	"tap/src/world"
+)
+
+func (l *NetLink) writeLoop() {
+	tick := time.NewTicker(walkEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case line := <- l.outbox:
+			if _, err := fmt.Fprintf(l.conn, "%s\n", line); err != nil {
+				l.Close()
+				return
+			}
+		case <- tick.C:
+			if line, ok := l.takeWalke(); ok {
+				if _, err := fmt.Fprintf(l.conn, "%s\n", line); err != nil {
+					l.Close()
+					return
+				}
+			}
+		case <- l.done:
+			return
+		}
+	}
+}
+
+func (l *NetLink) readLoop() {
+	defer close(l.events)
+	for {
+		line, err := l.readLine()
+		if err != nil {
+			l.emit(world.Notice{Text: "connection lost"})
+			l.Close()
+			return
+		}
+	
+		msg, err := protocol.Parse(line)
+		if err != nil {
+			continue
+		}
+		cmd := ""
+		switch msg.(type) {
+		case protocol.OKMsg, protocol.ErrMsg:
+			cmd = l.popPending()
+		}
+		for _, ev := range translate(msg, cmd) {
+			l.emit(ev)
+		}
+	}
+}
+
+func (l *NetLink) emit(ev world.Event) {
+	select {
+	case l.events <- ev:
+	case <- l.done:
+	}
+}

@@ -39,6 +39,7 @@ func press(t *testing.T, m model, s string) model {
 	next, _ := m.handleKeys(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)})
 	return next.(model)
 }
+func (f *fakeLink) Close() error { return nil }
 
 func TestDoorAsksConfirmation(t *testing.T) {
 	state := world.NewState(nil)

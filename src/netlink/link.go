@@ -1,0 +1,67 @@
+package netlink
+
+import (
+	"strings"
+
+	"tap/src/world"
+)
+
+var noReply = map[string]bool{"WALK": true}
+
+func (l *NetLink) Send(r world.Request) {
+	line := strings.Join(append([]string{r.Name}, r.Args...), " ")
+
+	if r.Name == "WALK" {
+		l.mu.Lock()
+		l.walk, l.walkDirty = line, true
+		l.mu.Unlock()
+		return
+	}
+	if r.Name == "MOVE" {
+		l.mu.Lock()
+		l.walkDirty = false
+		l.mu.Unlock()
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	select {
+	case l.outbox <- line:
+		if !noReply[r.Name] {
+			l.pending = append(l.pending, r.Name)
+		}
+	default:
+	}
+}
+
+func (l *NetLink) popPending() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.pending) == 0 {
+		return ""
+	}
+	cmd := l.pending[0]
+	l.pending = l.pending[1:]
+	return cmd
+}
+
+func (l *NetLink) Events() <-chan world.Event { return l.events }
+
+func (l *NetLink) Close() error {
+	var err error
+	l.once.Do(func() {
+		close(l.done)
+		err = l.conn.Close()
+	})
+	return err
+}
+
+func (l *NetLink) takeWalke() (string, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if !l.walkDirty {
+		return "", false
+	}
+	l.walkDirty = false
+	return l.walk, true
+}

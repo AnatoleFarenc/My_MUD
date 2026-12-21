@@ -12,6 +12,7 @@ import (
 type Link interface {
 	Send(world.Request)
 	Events() <-chan world.Event
+	Close() error
 }
 
 type worldEventMsg struct {ev world.Event }

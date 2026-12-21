@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"tap/src/protocol"
+	"tap/src/world"
 )
 
 func Connect(addr, name string) (*NetLink, error) {
@@ -19,7 +20,13 @@ func Connect(addr, name string) (*NetLink, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &NetLink{conn: conn, scanner: bufio.NewScanner(conn)}
+	l := &NetLink{
+		conn: conn,
+		scanner: bufio.NewScanner(conn),
+		outbox: make(chan string, 64),
+		events: make(chan world.Event, 64),
+		done: make(chan struct{}),
+	}
 	l.scanner.Buffer(make([]byte, 0, 4096), 1<<20)
 
 	conn.SetDeadline(time.Now().Add(dialTimeout))
@@ -28,6 +35,9 @@ func Connect(addr, name string) (*NetLink, error) {
 		return nil, err
 	}
 	conn.SetDeadline(time.Time{})
+
+	go l.readLoop()
+	go l.writeLoop()
 	return l, nil
 }
 

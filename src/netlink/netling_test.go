@@ -6,6 +6,11 @@ import (
 	"net"
 	"strings"
 	"testing"
+	"reflect"
+	"time"
+
+	"tap/src/protocol"
+	"tap/src/world"
 )
 
 // fakeServer greets, reads one line (the CONNECT) and answers with reply.
@@ -50,3 +55,113 @@ func TestConnectBadName(t *testing.T) {
 		t.Fatalf("want an invalid username error, got %v", err)
 	}
 }
+
+func TestPendingFollowsReplies(t *testing.T) {
+	l := &NetLink{outbox: make(chan string, 8)}
+	l.Send(world.Request{Name: "LOOK"})
+	l.Send(world.Request{Name: "WALK", Args: []string{"1.00", "2.00"}}) // never answered
+	l.Send(world.Request{Name: "TAKE", Args: []string{"k1"}})
+
+	for _, want := range []string{"LOOK", "TAKE", ""} {
+		if got := l.popPending(); got != want {
+			t.Fatalf("popPending() = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestDroppedLineIsNotPending(t *testing.T) {
+	l := &NetLink{outbox: make(chan string, 1)}
+	l.Send(world.Request{Name: "LOOK"})
+	l.Send(world.Request{Name: "WHO"}) // outbox full: dropped
+	if got := l.popPending(); got != "LOOK" {
+		t.Fatalf("popPending() = %q, want LOOK", got)
+	}
+	if got := l.popPending(); got != "" {
+		t.Fatalf("a dropped line must not wait for a reply, got %q", got)
+	}
+}
+
+func TestTranslate(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		msg  protocol.Message
+		cmd  string
+		want []world.Event
+	}{
+		{"ok with data", protocol.OKMsg{Data: "room=loc.alley1"}, "MOVE", notice("MOVE: room=loc.alley1")},
+		{"ok without data", protocol.OKMsg{}, "TAKE", notice("TAKE: ok")},
+		{"ok nobody asked for", protocol.OKMsg{Data: "x"}, "", nil},
+		{"error", protocol.ErrMsg{Code: 301, Text: "NO_EXIT"}, "MOVE", notice("MOVE: error 301 NO_EXIT")},
+		{"error without command", protocol.ErrMsg{Code: 400, Text: "INVALID_COMMAND"}, "", notice("error 400 INVALID_COMMAND")},
+		{"room chat", protocol.EvtMsg{Type: protocol.EventRoom, Name: "CHAT", Args: "SERVER hi"}, "", notice("[room] SERVER hi")},
+		{"presence", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "alice joined"}, "", notice("[room] PRESENCE alice joined")},
+		{"stats are ignored", protocol.EvtMsg{Type: protocol.EventStats, Args: "players=3"}, "", nil},
+	} {
+		if got := translate(c.msg, c.cmd); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %#v, want %#v", c.name, got, c.want)
+		}
+	}
+}
+
+// nextNotice waits for the next event and returns its text.
+func nextNotice(t *testing.T, l *NetLink) string {
+	t.Helper()
+	select {
+	case ev := <-l.Events():
+		n, ok := ev.(world.Notice)
+		if !ok {
+			t.Fatalf("event %#v is not a Notice", ev)
+		}
+		return n.Text
+	case <-time.After(time.Second):
+		t.Fatal("no event received")
+	}
+	return ""
+}
+
+func TestWalkIsCoalesced(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+
+	lines := make(chan string, 64)
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		sc := bufio.NewScanner(c)
+		fmt.Fprint(c, "OK hello proto=1\n")
+		sc.Scan() // CONNECT
+		fmt.Fprint(c, "OK connected\n")
+		for sc.Scan() {
+			lines <- sc.Text()
+		}
+	}()
+
+	l, err := Connect(ln.Addr().String(), "anate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+
+	for i := 0; i < 20; i++ {
+		l.Send(world.Request{Name: "WALK", Args: []string{fmt.Sprintf("%d.00", i), "5.00"}})
+	}
+	time.Sleep(450 * time.Millisecond) // two or three ticks
+
+	var got []string
+	for len(lines) > 0 {
+		got = append(got, <-lines)
+	}
+	if len(got) == 0 || len(got) > 3 {
+		t.Fatalf("20 WALK in a burst gave %d lines, want 1 to 3: %v", len(got), got)
+	}
+	if last := got[len(got)-1]; last != "WALK 19.00 5.00" {
+		t.Fatalf("last line = %q, the newest position must win", last)
+	}
+}
+

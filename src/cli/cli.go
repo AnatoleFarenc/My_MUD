@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"flag"
 	"fmt"
 	"os"
 
+	"tap/src/netlink"
 	"tap/src/protocol"
 	"tap/src/sim"
 	"tap/src/view"
@@ -57,7 +59,29 @@ func (m model) View() string {
 	return m.previewLayout()
 }
 
+func openLink(addr, name string) (Link, error) {
+	if addr == ""{
+		return sim.New(sim.Default()), nil
+	}
+	l, err := netlink.Connect(addr, name)
+	if err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
 func Start() {
+	addr := flag.String("addr", "", "server address host:port (empty = local simulator)")
+	name := flag.String("name", "anate", "username sent with CONNECT")
+	flag.Parse()
+
+	link, err := openLink(*addr, *name)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "connection failed:", err)
+		os.Exit(1)
+	}
+	defer link.Close()
+
 	scene, err := view.NewScene(defaultConfig)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "view:", err)
@@ -68,8 +92,8 @@ func Start() {
 		state.Apply(ev)
 	}
 	commandMenu := comnandInMenu(protocol.Commands)
-	link := sim.New(sim.Default())
-	defer link.Close()
+	// link := sim.New(sim.Default())
+	// defer link.Close()
 	initial := model{
 		world: worldModel{scene: scene, state: state},
 		link:  link,
