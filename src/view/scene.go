@@ -3,7 +3,6 @@ package view
 import (
 	"strings"
 	"fmt"
-	"math"
 
 	"tap/src/world"
 
@@ -88,7 +87,7 @@ func (s *Scene)	Frame (cols, rows int, state *world.State) string {
 }
 
 func (s *Scene) sync(state *world.State) {
-	s.cam = rendu.CamPos{X: state.Self.X, Y: state.Self.Y, Angle: angleOf(state.Facing)}
+	s.cam = rendu.CamPos{X: state.Self.X, Y: state.Self.Y, Angle: state.Angle}
  
 	want := map[string]bool{}
 	for id, p := range state.Others {
@@ -110,19 +109,6 @@ func (s *Scene) sync(state *world.State) {
 			delete(s.cfg.Entities, name)
 			delete(s.managed, name)
 		}
-	}
-}
-
-func angleOf(d world.Dir) float64 {
-	switch d {
-	case world.East:
-		return 0
-	case world.West:
-		return math.Pi
-	case world.North:
-		return -math.Pi / 2
-	default:
-		return math.Pi / 2
 	}
 }
 

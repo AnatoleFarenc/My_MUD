@@ -1,21 +1,28 @@
 package world
 
 
+import (
+	"math"
+	"strconv"
+)
+
 func (s *State) Do(a Action) []Request {
 	switch a := a.(type) {
 	case Move:
-		return s.stepToward(a.Dir, a.Dir)
+		h, ok := headings[a.Dir]
+		if !ok {
+			return nil
+		}
+		s.setAngle(h)
+		return s.walk(h)
 	case Walk:
-		return s.stepToward(rotated(s.Facing, a.Quarter%4), s.Facing)
+		return s.walk(s.Angle + float64(a.Quarter)*math.Pi/2)
 	case Turn:
-		q := 3
+		d := -turnStep
 		if a.Clockwise {
-			q = 1
+			d = turnStep
 		}
-		if f := rotated(s.Facing, q); f != s.Facing {
-			s.Facing = f
-			s.touch()
-		}
+		s.setAngle(s.Angle + d)
 		return nil
 	case Interact:
 		t, ok := s.NearestTarget()
@@ -27,42 +34,60 @@ func (s *State) Do(a Action) []Request {
 	return nil
 }
 
-func (s *State) stepToward(dir, face Dir) []Request {
-	v, ok := vectors[dir]
-	if !ok {
-		return nil
-	}
-	x, y := s.Self.X+v.X*step, s.Self.Y+v.Y*step
-	free := s.walls == nil || s.walls.Walkable(x, y)
-
-	changed := s.Facing != face
-	s.Facing = face
-	if free {
-		s.Self = Position{X: x, Y: y}
-		changed = true
-	}
-	if changed {
+func (s *State) setAngle(a float64) {
+	a = wrap(a)
+	if a != s.Angle {
+		s.Angle = a
 		s.touch()
 	}
-	if !free {
+}
+
+func (s *State) walk(heading float64) []Request {
+	dx, dy := math.Cos(heading)*step, math.Sin(heading)*step
+	if math.Abs(dx) < eps {
+		dx = 0
+	}
+	if math.Abs(dy) < eps {
+		dy = 0
+	}
+	if !s.tryMove(dx, dy) {
 		return nil
 	}
-	return []Request{{Name: "WALK", Args: []string{string(dir)}}}
+	s.touch()
+	return []Request{{Name: "WALK", Args: []string{coord(s.Self.X), coord(s.Self.Y)}}}
+}
+
+func (s *State) tryMove(dx, dy float64) bool {
+	for _, c := range [...]Position{
+		{X: s.Self.X + dx, Y: s.Self.Y + dy},
+		{X: s.Self.X + dx, Y: s.Self.Y},
+		{X: s.Self.X, Y: s.Self.Y + dy},
+	} {
+		if c == s.Self {
+			continue // this try does not move us
+		}
+		if s.walls == nil || s.walls.Walkable(c.X, c.Y) {
+			s.Self = c
+			return true
+		}
+	}
+	return false
+}
+
+func coord(v float64) string {
+	return strconv.FormatFloat(v, 'f', 2, 64)
 }
 
 
 func (s *State) Apply(e Event) {
 	switch e := e.(type) {
 	case SelfMoved:
-		pos := Position{X: e.X, Y:e.Y}
-		facing := s.Facing
-		if e.Facing != "" {
-			facing = e.Facing
-		}
-		if s.Self != pos || s.Facing != facing {
-			s.Self, s.Facing = pos, facing
+		if pos := (Position{X: e.X, Y: e.Y}); s.Self != pos {
+			s.Self = pos
 			s.touch()
 		}
+	case SelfTurned:
+		s.setAngle(e.Angle)
 	case EntityMoved:
 		pos := Position{X: e.X, Y: e.Y}
 		if old, known := s.Others[e.ID]; !known || old != pos {
@@ -80,16 +105,16 @@ func (s *State) Apply(e Event) {
 			s.Items[e.ID] = it
 			s.touch()
 		}
-	case ItemGone:
-		if _, ok := s.Items[e.ID]; ok {
-			delete(s.Items, e.ID)
-			s.touch()
-		}
 	case DoorSpawned:
 		d := Door{Exit: e.Exit, Pos: Position{X: e.X, Y: e.Y}}
 		if old, ok := s.Doors[e.ID]; !ok || old != d {
 			s.Doors[e.ID] = d
 			s.touch()
 		}
+	case ItemGone:
+		if _, ok := s.Items[e.ID]; ok {
+			delete(s.Items, e.ID)
+			s.touch()
+		}
 	}
-} 
+}

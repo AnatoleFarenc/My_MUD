@@ -42,7 +42,7 @@ func press(t *testing.T, m model, s string) model {
 
 func TestDoorAsksConfirmation(t *testing.T) {
 	state := world.NewState(nil)
-	state.Apply(world.SelfMoved{X: 2.5, Y: 2.5, Facing: world.South})
+	state.Apply(world.SelfMoved{X: 2.5, Y: 2.5})
 	state.Apply(world.DoorSpawned{ID: "d", Exit: "northeast", X: 2.5, Y: 3.1})
 	link := &fakeLink{}
 	m := model{world: worldModel{state: state}, link: link}

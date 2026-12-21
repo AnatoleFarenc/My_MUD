@@ -1,5 +1,7 @@
 package world
 
+import "math"
+
 type Dir string
 
 const (
@@ -24,7 +26,10 @@ func (Turn) isAction() {}
 type Event interface {isEvent()}
 type SelfMoved struct {
 	X, Y float64
-	Facing Dir
+
+}
+type SelfTurned struct {
+	Angle float64
 }
 type EntityMoved struct {
 	ID string
@@ -33,6 +38,7 @@ type EntityMoved struct {
 type EntityLeft struct {ID string}
 
 func (SelfMoved) isEvent()   {}
+func (SelfTurned) isEvent() {}
 func (EntityMoved) isEvent() {}
 func (EntityLeft) isEvent()  {}
 
@@ -52,7 +58,7 @@ func (Notice) isEvent() {}
 
 type State struct {
 	Self Position
-	Facing Dir
+	Angle float64
 	Others map[string]Position
 	Items map[string]Item
 	Doors map[string]Door
@@ -65,33 +71,32 @@ func NewState(c Collider) *State {
 		Others: map[string]Position{},
 		Items: map[string]Item{},
 		Doors: map[string]Door{},
-		Facing: South,
+		Angle: math.Pi / 2, // south
 		walls: c,
 	}
 }
 
-const step = 0.25
+const (
+	step     = 0.25
+	turnStep = math.Pi / 12
+	eps      = 1e-9
+)
 
-var vectors = map[Dir]Position{
-	North: {X: 0, Y: -1},
-	South: {X: 0, Y: 1},
-	East: {X: 1, Y: 0},
-	West: {X: -1, Y: 0},
+var headings = map[Dir]float64{
+	East:  0,
+	South: math.Pi / 2,
+	West:  math.Pi,
+	North: -math.Pi / 2,
 }
 
-var clockwise = []Dir{North, East, South, West}
-
-func indexOf(d Dir) int {
-	for i, v := range clockwise {
-		if v == d {
-			return i
-		}
+func wrap(a float64) float64 {
+	a = math.Mod(a, 2*math.Pi)
+	if a > math.Pi {
+		a -= 2 * math.Pi
+	} else if a <= -math.Pi {
+		a += 2 * math.Pi
 	}
-	return 0
-}
-
-func rotated(d Dir, quarters int) Dir {
-	return clockwise[(indexOf(d)+quarters)%4]
+	return a
 }
 
 func (s *State) touch() {s.Version++}

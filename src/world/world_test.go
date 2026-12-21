@@ -1,55 +1,56 @@
 package world
- 
+
 import (
+	"math"
 	"reflect"
 	"testing"
 )
- 
+
 type allow bool
- 
+
 func (a allow) Walkable(x, y float64) bool { return bool(a) }
- 
+
 func TestMoveFree(t *testing.T) {
 	s := NewState(allow(true))
 	got := s.Do(Move{North})
- 
-	want := []Request{{Name: "WALK", Args: []string{"north"}}}
+
+	want := []Request{{Name: "WALK", Args: []string{"0.00", "-0.25"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("requests = %v, want %v", got, want)
 	}
 	if s.Self.Y != -step {
 		t.Errorf("Self.Y = %v, want %v", s.Self.Y, -step)
 	}
-	if s.Facing != North {
-		t.Errorf("Facing = %v, want north", s.Facing)
+	if s.Angle != headings[North] {
+		t.Errorf("Angle = %v, want north", s.Angle)
 	}
 	if s.Version == 0 {
 		t.Error("Version was not bumped")
 	}
 }
- 
+
 func TestMoveBlocked(t *testing.T) {
 	s := NewState(allow(false))
 	got := s.Do(Move{East})
- 
+
 	if got != nil {
 		t.Errorf("requests = %v, want none", got)
 	}
 	if s.Self != (Position{}) {
 		t.Errorf("Self moved to %v against a wall", s.Self)
 	}
-	if s.Facing != East {
-		t.Errorf("Facing = %v, want east: the player still turns", s.Facing)
+	if s.Angle != headings[East] {
+		t.Errorf("Angle = %v, want east: the player still turns", s.Angle)
 	}
 }
- 
+
 func TestMoveUnknownDirection(t *testing.T) {
 	s := NewState(nil)
 	if got := s.Do(Move{"up"}); got != nil || s.Version != 0 {
 		t.Errorf("unknown direction changed something: %v, version %d", got, s.Version)
 	}
 }
- 
+
 func TestMoveAgainstWallTwice(t *testing.T) {
 	s := NewState(allow(false))
 	s.Do(Move{East})
@@ -59,10 +60,10 @@ func TestMoveAgainstWallTwice(t *testing.T) {
 		t.Errorf("Version bumped without a change: %d -> %d", v, s.Version)
 	}
 }
- 
+
 func TestApplyVersion(t *testing.T) {
 	s := NewState(nil)
- 
+
 	s.Apply(EntityMoved{ID: "a", X: 1, Y: 2})
 	if s.Others["a"] != (Position{1, 2}) || s.Version != 1 {
 		t.Fatalf("new entity: %v, version %d", s.Others, s.Version)
@@ -84,22 +85,38 @@ func TestApplyVersion(t *testing.T) {
 		t.Errorf("leave: %v, version %d", s.Others, s.Version)
 	}
 }
- 
+
 func TestApplySelfMoved(t *testing.T) {
 	s := NewState(nil)
-	s.Apply(SelfMoved{X: 4, Y: 5, Facing: West})
-	if s.Self != (Position{4, 5}) || s.Facing != West || s.Version != 1 {
-		t.Fatalf("self = %v facing %v version %d", s.Self, s.Facing, s.Version)
+	angle := s.Angle
+	s.Apply(SelfMoved{X: 4, Y: 5})
+	if s.Self != (Position{4, 5}) || s.Version != 1 {
+		t.Fatalf("self = %v version %d", s.Self, s.Version)
 	}
-	s.Apply(SelfMoved{X: 4, Y: 5}) // empty facing keeps west
-	if s.Facing != West || s.Version != 1 {
-		t.Errorf("empty facing: %v, version %d", s.Facing, s.Version)
+	if s.Angle != angle {
+		t.Error("a server position must never change where we look")
+	}
+	s.Apply(SelfMoved{X: 4, Y: 5}) // same position
+	if s.Version != 1 {
+		t.Errorf("same position bumped the version: %d", s.Version)
+	}
+}
+
+func TestApplySelfTurned(t *testing.T) {
+	s := NewState(nil)
+	s.Apply(SelfTurned{Angle: math.Pi})
+	if s.Angle != math.Pi || s.Version != 1 {
+		t.Fatalf("angle %v version %d", s.Angle, s.Version)
+	}
+	s.Apply(SelfTurned{Angle: math.Pi}) // same angle
+	if s.Version != 1 {
+		t.Errorf("same angle bumped the version: %d", s.Version)
 	}
 }
 
 func TestInteractTakesNearest(t *testing.T) {
 	st := NewState(nil)
-	st.Apply(SelfMoved{X: 2.5, Y: 2.5, Facing: South})
+	st.Apply(SelfMoved{X: 2.5, Y: 2.5})
 	st.Apply(ItemSpawned{ID: "far", Kind: "key", X: 2.5, Y: 3.4})
 	st.Apply(ItemSpawned{ID: "near", Kind: "key", X: 2.5, Y: 2.9})
 
@@ -111,7 +128,7 @@ func TestInteractTakesNearest(t *testing.T) {
 
 func TestInteractOutOfReach(t *testing.T) {
 	st := NewState(nil)
-	st.Apply(SelfMoved{X: 2.5, Y: 2.5, Facing: South})
+	st.Apply(SelfMoved{X: 2.5, Y: 2.5})
 	st.Apply(ItemSpawned{ID: "k", Kind: "key", X: 5.5, Y: 2.5})
 	if reqs := st.Do(Interact{}); len(reqs) != 0 {
 		t.Fatalf("got %+v, want nothing", reqs)
@@ -130,6 +147,87 @@ func TestItemGone(t *testing.T) {
 	st.Apply(ItemGone{ID: "k"}) // second time: nothing changes
 	if st.Version != v {
 		t.Fatal("a second ItemGone must not bump Version")
+	}
+}
+
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+
+func TestTurnIsSmooth(t *testing.T) {
+	s := NewState(nil)
+	start := s.Angle
+	s.Do(Turn{Clockwise: true})
+	if !near(s.Angle, start+turnStep) {
+		t.Fatalf("one turn = %v, want %v", s.Angle-start, turnStep)
+	}
+	for i := 0; i < 23; i++ { // 24 steps of 15 degrees make a full circle
+		s.Do(Turn{Clockwise: true})
+	}
+	if !near(s.Angle, start) {
+		t.Fatalf("after a full circle angle = %v, want %v", s.Angle, start)
+	}
+	s.Do(Turn{Clockwise: false})
+	if !near(s.Angle, start-turnStep) {
+		t.Fatalf("counter-clockwise: angle = %v", s.Angle)
+	}
+}
+
+func TestAngleStaysWrapped(t *testing.T) {
+	s := NewState(nil)
+	for i := 0; i < 100; i++ {
+		s.Do(Turn{Clockwise: true})
+		if s.Angle <= -math.Pi || s.Angle > math.Pi {
+			t.Fatalf("angle %v out of ]-pi, pi]", s.Angle)
+		}
+	}
+}
+
+func TestWalkDiagonal(t *testing.T) {
+	s := NewState(nil)
+	s.Apply(SelfTurned{Angle: math.Pi / 4})
+	got := s.Do(Walk{Quarter: 0})
+	if len(got) != 1 || got[0].Name != "WALK" || len(got[0].Args) != 2 {
+		t.Fatalf("requests = %v, want one WALK x y", got)
+	}
+	want := step * math.Sqrt2 / 2
+	if !near(s.Self.X, want) || !near(s.Self.Y, want) {
+		t.Fatalf("self = %v, want (%v, %v)", s.Self, want, want)
+	}
+}
+
+func TestWalkSideways(t *testing.T) {
+	s := NewState(nil)
+	s.Apply(SelfTurned{Angle: 0}) // facing east
+	s.Do(Walk{Quarter: 1})        // right of east is south
+	if !near(s.Self.X, 0) || !near(s.Self.Y, step) {
+		t.Fatalf("self = %v, want (0, %v)", s.Self, step)
+	}
+}
+
+// wall blocks everything with y < 0, like a wall along the top.
+type wall struct{}
+
+func (wall) Walkable(x, y float64) bool { return y >= 0 }
+
+func TestWallSliding(t *testing.T) {
+	s := NewState(wall{})
+	s.Apply(SelfMoved{X: 1, Y: 0})
+	s.Apply(SelfTurned{Angle: -math.Pi / 4}) // up and to the right
+	got := s.Do(Walk{Quarter: 0})
+	if len(got) != 1 {
+		t.Fatalf("requests = %v, want one WALK: we must slide along the wall", got)
+	}
+	if !near(s.Self.X, 1+step*math.Sqrt2/2) || s.Self.Y != 0 {
+		t.Fatalf("self = %v, want a slide along x", s.Self)
+	}
+}
+
+func TestWalkIntoCorner(t *testing.T) {
+	s := NewState(wall{})
+	s.Apply(SelfMoved{X: 1, Y: 0})
+	s.Apply(SelfTurned{Angle: -math.Pi / 2}) // straight into the wall
+	v := s.Version
+	if got := s.Do(Walk{Quarter: 0}); got != nil || s.Version != v {
+		t.Fatalf("pushing straight into a wall must do nothing: %v, version %d -> %d", got, v, s.Version)
 	}
 }
 
@@ -154,7 +252,7 @@ func TestDoorSpawned(t *testing.T) {
 
 func TestNearestTargetDoor(t *testing.T) {
 	st := NewState(nil)
-	st.Apply(SelfMoved{X: 2.5, Y: 2.5, Facing: South})
+	st.Apply(SelfMoved{X: 2.5, Y: 2.5})
 	st.Apply(DoorSpawned{ID: "door_ne", Exit: "northeast", X: 2.5, Y: 3.1})
 
 	got, ok := st.NearestTarget()
@@ -169,7 +267,7 @@ func TestNearestTargetDoor(t *testing.T) {
 
 func TestNearestTargetPicksClosest(t *testing.T) {
 	st := NewState(nil)
-	st.Apply(SelfMoved{X: 2.5, Y: 2.5, Facing: South})
+	st.Apply(SelfMoved{X: 2.5, Y: 2.5})
 	st.Apply(DoorSpawned{ID: "door", Exit: "north", X: 2.5, Y: 3.4})
 	st.Apply(ItemSpawned{ID: "key", Kind: "key", X: 2.5, Y: 2.8})
 
@@ -178,4 +276,3 @@ func TestNearestTargetPicksClosest(t *testing.T) {
 		t.Fatalf("got %+v, want the key", got)
 	}
 }
- 

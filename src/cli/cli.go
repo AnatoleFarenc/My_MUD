@@ -64,7 +64,9 @@ func Start() {
 		os.Exit(1)
 	}
 	state := world.NewState(scene.Collider())
-	state.Apply(scene.Start())
+	for _, ev := range scene.Start() {
+		state.Apply(ev)
+	}
 	commandMenu := comnandInMenu(protocol.Commands)
 	link := sim.New(sim.Default())
 	defer link.Close()

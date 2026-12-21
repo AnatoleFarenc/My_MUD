@@ -20,7 +20,9 @@ func newTest(t *testing.T) (*Scene, *world.State) {
 		t.Fatal(err)
 	}
 	st := world.NewState(s.Collider())
-	st.Apply(s.Start())
+	for _, ev := range s.Start() {
+		st.Apply(ev)
+	}
 	return s, st
 }
 
@@ -61,7 +63,7 @@ func TestFrameCacheFollowsVersion(t *testing.T) {
 		t.Fatal("same version and size: the cached frame must be reused")
 	}
 
-	st.Apply(world.SelfMoved{X: 4.5, Y: 3.5, Facing: world.North}) // turn around
+	st.Apply(world.SelfTurned{Angle: -math.Pi / 2}) // turn around
 	if s.Frame(80, 24, st) == first {
 		t.Fatal("new version: the frame must change")
 	}
@@ -126,29 +128,20 @@ func TestJSONEntityIsNeverTouched(t *testing.T) {
 
 func TestStart(t *testing.T) {
 	s, _ := newTest(t)
-	got := s.Start()
-	if got.X != 4.5 || got.Y != 3.5 || got.Facing != world.South {
-		t.Errorf("Start() = %+v, want 4.5, 3.5, south", got)
+	evs := s.Start()
+	if len(evs) != 2 {
+		t.Fatalf("Start() gave %d events, want 2", len(evs))
 	}
-}
-
-func TestFacingFromAngle(t *testing.T) {
-	for _, c := range []struct {
-		rad  float64
-		want world.Dir
-	}{
-		{0, world.East},
-		{math.Pi / 2, world.South},
-		{math.Pi, world.West},
-		{3 * math.Pi / 2, world.North},
-		{-math.Pi / 2, world.North},
-		{2 * math.Pi, world.East},
-		{0.3, world.East},
-		{1.2, world.South},
-	} {
-		if got := facingFromAngle(c.rad); got != c.want {
-			t.Errorf("facingFromAngle(%v) = %v, want %v", c.rad, got, c.want)
-		}
+	moved, okM := evs[0].(world.SelfMoved)
+	turned, okT := evs[1].(world.SelfTurned)
+	if !okM || !okT {
+		t.Fatalf("Start() = %#v, want SelfMoved then SelfTurned", evs)
+	}
+	if moved.X != 4.5 || moved.Y != 3.5 {
+		t.Errorf("start position = %v,%v, want 4.5,3.5", moved.X, moved.Y)
+	}
+	if math.Abs(turned.Angle-math.Pi/2) > 1e-6 {
+		t.Errorf("start angle = %v, want pi/2 (south)", turned.Angle)
 	}
 }
 
@@ -217,5 +210,14 @@ func TestDoorIsDrawnAndDoesNotBlock(t *testing.T) {
 	}
 	if _, ok := s.cfg.Entities["door:d1"]; !ok {
 		t.Error("door entity missing in the engine")
+	}
+}
+
+func TestCameraFollowsAngle(t *testing.T) {
+	s, st := newTest(t)
+	st.Apply(world.SelfTurned{Angle: math.Pi / 3}) // 60 degrees: not a quarter turn
+	s.Frame(80, 24, st)
+	if math.Abs(s.cam.Angle-math.Pi/3) > 1e-9 {
+		t.Fatalf("camera angle = %v, want pi/3", s.cam.Angle)
 	}
 }

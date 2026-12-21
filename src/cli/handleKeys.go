@@ -18,6 +18,8 @@ var moveKeys = map[string]world.Action{
 	"f": world.Interact{},
 }
 
+const turnCooldown = 1
+
 func (m model) handleMenuKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch key.String() {
 	case "enter":
@@ -66,7 +68,7 @@ func (m model) onMoveTick() (tea.Model, tea.Cmd) {
 				cmds = append(cmds, m.send(req))
 			}
 			if isTurn {
-				m.world.turnWait = 3
+				m.world.turnWait = turnCooldown
 			}
 		}
 		m.world.pending = nil
