@@ -11,28 +11,27 @@ import (
 )
 
 const (
-	botStep = 0.25                   // cells per tick, like a real player
-	botTick = 100 * time.Millisecond // same rate as the client tick
+	botStep = 0.25
+	botTick = 100 * time.Millisecond
 )
 
 type Config struct {
-	Bot      []world.Position // waypoints of the fake player (must be walkable cells)
+	Bot      []world.Position
 	ItemID   string
 	ItemKind string
 	ItemAt   world.Position
-	Respawn  time.Duration // the item comes back after this delay
+	Respawn  time.Duration
 	DoorID   string
-	DoorExit string 
-	DoorAt	 world.Position
+	DoorExit string
+	DoorAt   world.Position
 }
 
 func Default() Config {
 	return Config{
-		// Adjust to free cells of your map.
 		Bot:      []world.Position{{X: 4.5, Y: 5.5}, {X: 4.5, Y: 6.5}},
 		ItemID:   "k1",
 		ItemKind: "key",
-		ItemAt:   world.Position{X: 4.5, Y: 4.5}, // 1 cell from the start position
+		ItemAt:   world.Position{X: 4.5, Y: 4.5},
 		Respawn:  5 * time.Second,
 		DoorID:   "door_e",
 		DoorExit: "east",
@@ -69,7 +68,10 @@ func (s *Server) Send(r world.Request) {
 func (s *Server) Events() <-chan world.Event { return s.out }
 
 // Close stops the server. Call it once.
-func (s *Server) Close() { close(s.done) }
+func (s *Server) Close() error {
+	close(s.done)
+	return nil
+}
 
 func (s *Server) emit(ev world.Event) {
 	select {

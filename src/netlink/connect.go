@@ -12,20 +12,20 @@ import (
 )
 
 func Connect(addr, name string) (*NetLink, error) {
-	if name == "" || strings.ContainsAny(name, " \t\r\n"){
+	if name == "" || strings.ContainsAny(name, " \t\r\n") {
 		return nil, fmt.Errorf("invalid username: %q", name)
 	}
-	
+
 	conn, err := net.DialTimeout("tcp", addr, dialTimeout)
 	if err != nil {
 		return nil, err
 	}
 	l := &NetLink{
-		conn: conn,
+		conn:    conn,
 		scanner: bufio.NewScanner(conn),
-		outbox: make(chan string, 64),
-		events: make(chan world.Event, 64),
-		done: make(chan struct{}),
+		outbox:  make(chan string, 64),
+		events:  make(chan world.Event, 64),
+		done:    make(chan struct{}),
 	}
 	l.scanner.Buffer(make([]byte, 0, 4096), 1<<20)
 

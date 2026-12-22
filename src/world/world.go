@@ -7,12 +7,12 @@ type Dir string
 const (
 	North Dir = "north"
 	South Dir = "south"
-	East Dir = "east"
-	West Dir = "west"
+	East  Dir = "east"
+	West  Dir = "west"
 )
 
-type Action interface{isAction()}
-type Move struct{ Dir Dir}
+type Action interface{ isAction() }
+type Move struct{ Dir Dir }
 
 func (Move) isAction() {}
 
@@ -23,22 +23,21 @@ type Turn struct{ Clockwise bool }
 func (Walk) isAction() {}
 func (Turn) isAction() {}
 
-type Event interface {isEvent()}
+type Event interface{ isEvent() }
 type SelfMoved struct {
 	X, Y float64
-
 }
 type SelfTurned struct {
 	Angle float64
 }
 type EntityMoved struct {
-	ID string
+	ID   string
 	X, Y float64
 }
-type EntityLeft struct {ID string}
+type EntityLeft struct{ ID string }
 
 func (SelfMoved) isEvent()   {}
-func (SelfTurned) isEvent() {}
+func (SelfTurned) isEvent()  {}
 func (EntityMoved) isEvent() {}
 func (EntityLeft) isEvent()  {}
 
@@ -47,32 +46,41 @@ type Request struct {
 	Args []string
 }
 
-type Position struct { X, Y float64}
+type Position struct{ X, Y float64 }
 
-type Collider interface {Walkable(x, y float64) bool}
+type Collider interface{ Walkable(x, y float64) bool }
 
-type Notice struct {Text string}
+type Notice struct{ 
+	Text string 
+	Error bool
+}
+
+type Chat struct {
+	Scope string // ROOM GLOBAL GROUP
+	From string
+	Text string
+}
 
 func (Notice) isEvent() {}
-
+func (Chat) isEvent() {}
 
 type State struct {
-	Self Position
-	Angle float64
-	Others map[string]Position
-	Items map[string]Item
-	Doors map[string]Door
+	Self    Position
+	Angle   float64
+	Others  map[string]Position
+	Items   map[string]Item
+	Doors   map[string]Door
 	Version uint64
-	walls Collider
+	walls   Collider
 }
 
 func NewState(c Collider) *State {
 	return &State{
 		Others: map[string]Position{},
-		Items: map[string]Item{},
-		Doors: map[string]Door{},
-		Angle: math.Pi / 2, // south
-		walls: c,
+		Items:  map[string]Item{},
+		Doors:  map[string]Door{},
+		Angle:  math.Pi / 2, // south
+		walls:  c,
 	}
 }
 
@@ -99,4 +107,4 @@ func wrap(a float64) float64 {
 	return a
 }
 
-func (s *State) touch() {s.Version++}
+func (s *State) touch() { s.Version++ }

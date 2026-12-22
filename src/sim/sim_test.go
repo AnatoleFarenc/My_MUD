@@ -1,9 +1,9 @@
 package sim
 
 import (
+	"math"
 	"testing"
 	"time"
-	"math"
 
 	"tap/src/world"
 )

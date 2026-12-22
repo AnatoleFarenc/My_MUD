@@ -9,7 +9,7 @@ import (
 )
 
 func translate(msg protocol.Message, cmd string) []world.Event {
-	switch m := msg.(type){
+	switch m := msg.(type) {
 	case protocol.OKMsg:
 		if cmd == "" {
 			return nil
@@ -23,21 +23,38 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if cmd != "" {
 			text = cmd + ": " + text
 		}
-		return notice(text)
+		return []world.Event{world.Notice{Text: text, Error: true}}
 	case protocol.EvtMsg:
 		if m.Type == protocol.EventStats {
 			return nil
 		}
 		label := strings.ToLower(string(m.Type))
 		if m.Name == "CHAT" {
-			return notice(fmt.Sprintf("[%s] %s", label, m.Args))
+			from , text, _ := strings.Cut(m.Args, " ")
+			return []world.Event{world.Chat{Scope: scopeOf(m.Type), From: from, Text: text}}
 		}
 		return notice(fmt.Sprintf("[%s] %s %s", label, m.Name, m.Args))
-	
+
 	}
 	return nil
 }
 
+func scopeOf(t protocol.EventType) string {
+	switch t {
+	case protocol.EventRoom:
+		return "ROOM"
+	case protocol.EventGlobal:
+		return "GLOBAL"
+	case protocol.EventGroup:
+		return "GROUP"
+	}
+	return ""
+}
+
 func notice(text string) []world.Event {
-	return []world.Event{world.Notice{Text: text}}
+	return []world.Event{world.Notice{Text: text, Error: false}}
+}
+
+func noticeErr(text string) []world.Event {
+	return []world.Event{world.Notice{Text: text, Error: true}}
 }

@@ -13,19 +13,19 @@ func (l *NetLink) writeLoop() {
 	defer tick.Stop()
 	for {
 		select {
-		case line := <- l.outbox:
+		case line := <-l.outbox:
 			if _, err := fmt.Fprintf(l.conn, "%s\n", line); err != nil {
 				l.Close()
 				return
 			}
-		case <- tick.C:
+		case <-tick.C:
 			if line, ok := l.takeWalke(); ok {
 				if _, err := fmt.Fprintf(l.conn, "%s\n", line); err != nil {
 					l.Close()
 					return
 				}
 			}
-		case <- l.done:
+		case <-l.done:
 			return
 		}
 	}
@@ -36,11 +36,11 @@ func (l *NetLink) readLoop() {
 	for {
 		line, err := l.readLine()
 		if err != nil {
-			l.emit(world.Notice{Text: "connection lost"})
+			l.emit(world.Notice{Text: "connection lost", Error: true})
 			l.Close()
 			return
 		}
-	
+
 		msg, err := protocol.Parse(line)
 		if err != nil {
 			continue
@@ -59,6 +59,6 @@ func (l *NetLink) readLoop() {
 func (l *NetLink) emit(ev world.Event) {
 	select {
 	case l.events <- ev:
-	case <- l.done:
+	case <-l.done:
 	}
 }

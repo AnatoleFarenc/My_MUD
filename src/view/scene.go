@@ -1,8 +1,8 @@
 package view
 
 import (
-	"strings"
 	"fmt"
+	"strings"
 
 	"tap/src/world"
 
@@ -37,16 +37,15 @@ func spriteOf(kind string) string {
 }
 
 type Scene struct {
-	cfg    *rendu.Config
-	m rendu.Map
-	cam rendu.CamPos
-	frame string
-	cols, rows  int
-	synced bool
-	seen uint64
-	managed map[string]bool
+	cfg        *rendu.Config
+	m          rendu.Map
+	cam        rendu.CamPos
+	frame      string
+	cols, rows int
+	synced     bool
+	seen       uint64
+	managed    map[string]bool
 }
-
 
 func NewScene(pathConf string) (*Scene, error) {
 	cfg, err := rendu.LoadConfig(pathConf)
@@ -70,25 +69,25 @@ func playerEntity(p world.Position) rendu.Entity {
 	return rendu.Entity{Sprite: playerSprite, X: p.X, Y: p.Y, Height: playerHeight, Radius: playerRadius}
 }
 
-func (s *Scene)	Frame (cols, rows int, state *world.State) string {
+func (s *Scene) Frame(cols, rows int, state *world.State) string {
 	if cols <= 0 || rows <= 0 {
-        return ""
-    }
+		return ""
+	}
 	stale := !s.synced || state.Version != s.seen
 	if stale {
 		s.sync(state)
 		s.synced, s.seen = true, state.Version
 	}
 	if stale || cols != s.cols || rows != s.rows {
-        s.frame = strings.TrimSuffix(s.cfg.Render(s.m, s.cam, cols, rows), "\n")
-        s.cols, s.rows = cols, rows
-    }
-    return s.frame
+		s.frame = strings.TrimSuffix(s.cfg.Render(s.m, s.cam, cols, rows), "\n")
+		s.cols, s.rows = cols, rows
+	}
+	return s.frame
 }
 
 func (s *Scene) sync(state *world.State) {
 	s.cam = rendu.CamPos{X: state.Self.X, Y: state.Self.Y, Angle: state.Angle}
- 
+
 	want := map[string]bool{}
 	for id, p := range state.Others {
 		want[id] = true

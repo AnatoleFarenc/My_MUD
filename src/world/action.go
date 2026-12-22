@@ -1,6 +1,5 @@
 package world
 
-
 import (
 	"math"
 	"strconv"
@@ -77,7 +76,6 @@ func (s *State) tryMove(dx, dy float64) bool {
 func coord(v float64) string {
 	return strconv.FormatFloat(v, 'f', 2, 64)
 }
-
 
 func (s *State) Apply(e Event) {
 	switch e := e.(type) {

@@ -8,7 +8,7 @@ import (
 
 type collider struct {
 	cfg *rendu.Config
-	m rendu.Map
+	m   rendu.Map
 }
 
 func (s *Scene) Collider() world.Collider {
@@ -19,11 +19,11 @@ const bodyRadius = 0.25
 
 func (c collider) Walkable(x, y float64) bool {
 	for _, dx := range [...]float64{-bodyRadius, bodyRadius} {
-        for _, dy := range [...]float64{-bodyRadius, bodyRadius} {
-            if !c.cfg.Walkable(c.m, x+dx, y+dy) {
-                return false
-            }
-        }
-    }
-    return !c.cfg.Entities.Blocks(x, y)
+		for _, dy := range [...]float64{-bodyRadius, bodyRadius} {
+			if !c.cfg.Walkable(c.m, x+dx, y+dy) {
+				return false
+			}
+		}
+	}
+	return !c.cfg.Entities.Blocks(x, y)
 }

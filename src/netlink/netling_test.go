@@ -4,9 +4,9 @@ import (
 	"bufio"
 	"fmt"
 	"net"
+	"reflect"
 	"strings"
 	"testing"
-	"reflect"
 	"time"
 
 	"tap/src/protocol"
@@ -91,15 +91,47 @@ func TestTranslate(t *testing.T) {
 		{"ok with data", protocol.OKMsg{Data: "room=loc.alley1"}, "MOVE", notice("MOVE: room=loc.alley1")},
 		{"ok without data", protocol.OKMsg{}, "TAKE", notice("TAKE: ok")},
 		{"ok nobody asked for", protocol.OKMsg{Data: "x"}, "", nil},
-		{"error", protocol.ErrMsg{Code: 301, Text: "NO_EXIT"}, "MOVE", notice("MOVE: error 301 NO_EXIT")},
-		{"error without command", protocol.ErrMsg{Code: 400, Text: "INVALID_COMMAND"}, "", notice("error 400 INVALID_COMMAND")},
-		{"room chat", protocol.EvtMsg{Type: protocol.EventRoom, Name: "CHAT", Args: "SERVER hi"}, "", notice("[room] SERVER hi")},
+		{"error", protocol.ErrMsg{Code: 301, Text: "NO_EXIT"}, "MOVE", noticeErr("MOVE: error 301 NO_EXIT")},
+		{"error without command", protocol.ErrMsg{Code: 400, Text: "INVALID_COMMAND"}, "", noticeErr("error 400 INVALID_COMMAND")},
+		{"room chat", protocol.EvtMsg{Type: protocol.EventRoom, Name: "CHAT", Args: "SERVER hi"}, "",
+		    []world.Event{world.Chat{Scope: "ROOM", From: "SERVER", Text: "hi"}}},
+		{"global chat", protocol.EvtMsg{Type: protocol.EventGlobal, Name: "CHAT", Args: "alice hello all"}, "",
+			[]world.Event{world.Chat{Scope: "GLOBAL", From: "alice", Text: "hello all"}}},
 		{"presence", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "alice joined"}, "", notice("[room] PRESENCE alice joined")},
 		{"stats are ignored", protocol.EvtMsg{Type: protocol.EventStats, Args: "players=3"}, "", nil},
 	} {
 		if got := translate(c.msg, c.cmd); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %#v, want %#v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestTranslateMarksErrors(t *testing.T) {
+	errMsg, err := protocol.Parse("ERR 301 NO_EXIT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	okMsg, err := protocol.Parse("OK")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	evs := translate(errMsg, "MOVE")
+	if len(evs) != 1 {
+		t.Fatalf("ERR gave %d events, want 1", len(evs))
+	}
+	n, ok := evs[0].(world.Notice)
+	if !ok || !n.Error {
+		t.Fatalf("ERR must give a Notice with Error=true, got %#v", evs[0])
+	}
+
+	evs = translate(okMsg, "TAKE")
+	if len(evs) != 1 {
+		t.Fatalf("OK gave %d events, want 1", len(evs))
+	}
+	n, ok = evs[0].(world.Notice)
+	if !ok || n.Error {
+		t.Fatalf("OK must give a Notice with Error=false, got %#v", evs[0])
 	}
 }
 
@@ -164,4 +196,3 @@ func TestWalkIsCoalesced(t *testing.T) {
 		t.Fatalf("last line = %q, the newest position must win", last)
 	}
 }
-
