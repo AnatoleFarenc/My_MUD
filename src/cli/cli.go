@@ -38,6 +38,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case worldEventMsg:
 		if n, ok := msg.ev.(world.Notice); ok {
 			m.message = n.Text
+			m.addLog(n.Text, n.Error)
+		}
+		if c, ok := msg.ev.(world.Chat); ok {
+			m.addChat(c)
 		}
 		if m.world.state != nil {
 			m.world.state.Apply(msg.ev)
@@ -56,11 +60,11 @@ func (m model) View() string {
 	} else if m.width < windowMinW || m.height < windowMinH {
 		return fmt.Sprintf("terminal too small (%dx%d min), now %dx%d", windowMinW, windowMinH, m.width, m.height)
 	}
-	return m.previewLayout()
+	return m.viewLayout()
 }
 
 func openLink(addr, name string) (Link, error) {
-	if addr == ""{
+	if addr == "" {
 		return sim.New(sim.Default()), nil
 	}
 	l, err := netlink.Connect(addr, name)
@@ -92,8 +96,6 @@ func Start() {
 		state.Apply(ev)
 	}
 	commandMenu := comnandInMenu(protocol.Commands)
-	// link := sim.New(sim.Default())
-	// defer link.Close()
 	initial := model{
 		world: worldModel{scene: scene, state: state},
 		link:  link,
@@ -105,4 +107,5 @@ func Start() {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
+	
 }

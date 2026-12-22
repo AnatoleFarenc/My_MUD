@@ -15,11 +15,11 @@ type Link interface {
 	Close() error
 }
 
-type worldEventMsg struct {ev world.Event }
+type worldEventMsg struct{ ev world.Event }
 
 func waitEvent(ch <-chan world.Event) tea.Cmd {
 	return func() tea.Msg {
-		ev, ok := <- ch
+		ev, ok := <-ch
 		if !ok {
 			return nil
 		}
@@ -44,8 +44,8 @@ type argumentForm struct {
 }
 
 type worldModel struct {
-	state *world.State
-	scene 	*view.Scene
+	state    *world.State
+	scene    *view.Scene
 	pending  world.Action
 	turnWait int
 }
@@ -55,17 +55,14 @@ type menuModel struct {
 	form   *argumentForm
 }
 
-type chatModel struct {
-	outputMessage []string
-	inputMessage  string
-}
-
 type model struct {
 	message string
 	menu    menuModel
 	world   worldModel
+	chat	[]world.Chat
+	journal []logLine
 	confirm *confirmModel
-	link	Link
+	link    Link
 	width   int
 	height  int
 }

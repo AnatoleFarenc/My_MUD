@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -11,9 +9,12 @@ const (
 	channelW   = 10
 	chatInputH = 3
 	minChatW   = 30
+	journalChrome = 4
+	chatChrome = 2
+	chatPad = 2
 )
 
-func (m model) previewLayout() string {
+func (m model) viewLayout() string {
 	topH := m.height - panelH
 	chatW := max(minChatW, m.width/4)
 	viewW := m.width - chatW
@@ -25,7 +26,7 @@ func (m model) previewLayout() string {
 	} else {
 		viewBox = box("VIEW", "", viewW, topH, false)
 	}
-	history := box(fmt.Sprintf("CHAT %dx%d", chatW, topH-chatInputH), "", chatW, topH-chatInputH, false)
+	history := box("CHAT", m.chatView(topH-chatInputH-chatChrome, chatW-chatPad), chatW, topH-chatInputH, false)
 	channel := box("", "GLOBAL", channelW, chatInputH, false)
 	input := box("", "> ", chatW-channelW, chatInputH, false)
 
@@ -39,7 +40,7 @@ func (m model) previewLayout() string {
 		Width(maxVisibleMenu * panelW).
 		Height(panelH).
 		Render(lipgloss.JoinHorizontal(lipgloss.Top, menuPanels...))
-	text := box("", m.message, textW, panelH, false)
+	text := box("LOG", m.journalView(panelH-journalChrome, textW-4), textW, panelH, false)
 	status := box("STATUS", "", statusW, panelH, false)
 	bottom := lipgloss.JoinHorizontal(lipgloss.Top, menuZone, text, status)
 
