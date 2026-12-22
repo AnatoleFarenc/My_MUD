@@ -7,19 +7,27 @@ import (
 )
 
 // World is the contract between David's TCP server and Shawn's game logic.
-// All methods are called while the server holds its state mutex.
+// All methods are called while the server holds its single sync.Mutex (no mutex needed inside World).
+// WHO is handled directly by Server from its active session map.
 type World interface {
 	AddPlayer(username string) (startRoom string)
 	RemovePlayer(username string) (lastRoom string, droppedItems []string)
 
 	Look(roomID string, players []string) (LookData, *ProtoError)
 	Move(username, direction string) (oldRoom, newRoom string, err *ProtoError)
+	Walk(username string, x, y float64) (curX, curY float64, ok bool)
 	Take(username, itemQuery string) (itemID string, err *ProtoError)
 	Drop(username, itemQuery string) (itemID string, err *ProtoError)
 	Inventory(username string) []string
 	Talk(username, npcQuery string) (dialogue string, changes []string, err *ProtoError)
-	// interact(username, targetQuery string) (changes []string, err *ProtoError) //porte
+
+	Attack(username, npcQuery string) (CombatResult, []string, *ProtoError)
+	Status(username string) StatusData
+	Quest(username, npcQuery string) (QuestData, []string, *ProtoError)
+	Quests(username string) []QuestSummary
 }
+
+var _ World = (*TestWorld)(nil)
 
 type testItem struct {
 	id   string
@@ -46,6 +54,7 @@ type TestWorld struct {
 	items      map[string]testItem
 	npcs       map[string]testNPC
 	playerRoom map[string]string
+	playerPos  map[string][2]float64
 	inventory  map[string][]string
 }
 
@@ -85,12 +94,14 @@ func NewTestWorld() *TestWorld {
 			},
 		},
 		playerRoom: map[string]string{},
+		playerPos:  map[string][2]float64{},
 		inventory:  map[string][]string{},
 	}
 }
 
 func (w *TestWorld) AddPlayer(username string) string {
 	w.playerRoom[username] = w.startRoom
+	w.playerPos[username] = [2]float64{1.5, 1.5}
 	w.inventory[username] = []string{}
 	return w.startRoom
 }
@@ -103,6 +114,7 @@ func (w *TestWorld) RemovePlayer(username string) (string, []string) {
 		room.items = append(room.items, held...)
 	}
 	delete(w.playerRoom, username)
+	delete(w.playerPos, username)
 	delete(w.inventory, username)
 	return roomID, held
 }
@@ -138,7 +150,18 @@ func (w *TestWorld) Move(username, direction string) (string, string, *ProtoErro
 		return oldRoom, "", ErrNoExit
 	}
 	w.playerRoom[username] = nextRoom
+	w.playerPos[username] = [2]float64{1.5, 1.5}
 	return oldRoom, nextRoom, nil
+}
+
+// Walk validates in-room coordinates (x=col, y=row); rejects out-of-bounds [0,10]x[0,10] in TestWorld.
+func (w *TestWorld) Walk(username string, x, y float64) (float64, float64, bool) {
+	cur := w.playerPos[username]
+	if x < 0 || y < 0 || x > 10 || y > 10 {
+		return cur[0], cur[1], false
+	}
+	w.playerPos[username] = [2]float64{x, y}
+	return x, y, true
 }
 
 func (w *TestWorld) Take(username, itemQuery string) (string, *ProtoError) {
@@ -204,7 +227,25 @@ func (w *TestWorld) findItemIndex(list []string, query string) int {
 	return -1
 }
 
-// shortcut: placeholder to satisfy World.interact until David updates the interface.
-func (w *TestWorld) interact(username, targetQuery string) ([]string, *ProtoError) {
-	return nil, ErrBadRequest
+// shortcut: Milestone 2 methods return minimal defaults until Shawn's src/world is plugged in.
+func (w *TestWorld) Attack(username, npcQuery string) (CombatResult, []string, *ProtoError) {
+	if _, _, perr := w.Talk(username, npcQuery); perr != nil {
+		return CombatResult{}, nil, perr
+	}
+	return CombatResult{}, nil, ErrNPCNotHostile
+}
+
+func (w *TestWorld) Status(username string) StatusData {
+	return StatusData{HP: 100, MaxHP: 100, Status: "healthy"}
+}
+
+func (w *TestWorld) Quest(username, npcQuery string) (QuestData, []string, *ProtoError) {
+	if _, _, perr := w.Talk(username, npcQuery); perr != nil {
+		return QuestData{}, nil, perr
+	}
+	return QuestData{}, nil, ErrNoQuestAvailable
+}
+
+func (w *TestWorld) Quests(username string) []QuestSummary {
+	return []QuestSummary{}
 }

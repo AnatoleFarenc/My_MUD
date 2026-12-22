@@ -72,6 +72,37 @@ type LookData struct {
 	NPCs    []string `json:"npcs"`
 }
 
+// CombatResult matches RFC 5.4.5 (ATTACK). RespawnRoom is omitted from JSON and tells the server to move the player.
+type CombatResult struct {
+	AttackerHP  int    `json:"attacker_hp"`
+	TargetHP    int    `json:"target_hp"`
+	Damage      int    `json:"damage"`
+	Status      string `json:"status"`
+	RespawnRoom string `json:"-"`
+}
+
+// StatusData matches RFC 5.4.6 (STATUS).
+type StatusData struct {
+	HP     int    `json:"hp"`
+	MaxHP  int    `json:"max_hp"`
+	Status string `json:"status"`
+}
+
+// QuestData matches RFC 5.4.7 (QUEST).
+type QuestData struct {
+	QuestID     string `json:"quest_id"`
+	Description string `json:"description"`
+	Reward      string `json:"reward"`
+	Status      string `json:"status"`
+}
+
+// QuestSummary matches one entry of RFC 5.4.8 (QUESTS).
+type QuestSummary struct {
+	QuestID  string `json:"quest_id"`
+	Status   string `json:"status"`
+	Progress string `json:"progress,omitempty"`
+}
+
 // ParseLine validates and parses one raw RFC 42TAP command line.
 func ParseLine(raw string) (Command, *ProtoError) {
 	line := strings.TrimSuffix(raw, "\n")
