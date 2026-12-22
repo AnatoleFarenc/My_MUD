@@ -164,7 +164,10 @@ func (s *Server) dispatch(c *client, cmd Command) (quit bool) {
 	defer s.mu.Unlock()
 
 	player := c.username
-	s.log.Command(c.ip, player, cmd.Name, cmd.Args)
+	// shortcut: WALK skips per-frame INFO logging and flood-limiting until #36 adds aggregated walk metrics.
+	if cmd.Name != "WALK" {
+		s.log.Command(c.ip, player, cmd.Name, cmd.Args)
+	}
 
 	if cmd.Name == "QUIT" {
 		s.removeClientLocked(c, "quit")
@@ -181,12 +184,14 @@ func (s *Server) dispatch(c *client, cmd Command) (quit bool) {
 		return false
 	}
 
-	if cmd.Name == "CONNECT" {
+	switch cmd.Name {
+	case "CONNECT":
 		s.sendErrLocked(c, cmd.Name, ErrAlreadyAuth)
-		return false
+	case "LOOK", "MOVE", "WALK", "TAKE", "DROP", "INVENTORY", "TALK":
+		s.dispatchWorldLocked(c, cmd)
+	default:
+		s.sendErrLocked(c, cmd.Name, ErrInvalidCommand)
 	}
-
-	s.sendErrLocked(c, cmd.Name, ErrInvalidCommand)
 	return false
 }
 
