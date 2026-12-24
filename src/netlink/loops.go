@@ -51,6 +51,7 @@ func (l *NetLink) readLoop() {
 			cmd = l.popPending()
 		}
 		for _, ev := range translate(msg, cmd) {
+			ev = l.asSelf(ev)
 			l.emit(ev)
 		}
 	}
@@ -61,4 +62,11 @@ func (l *NetLink) emit(ev world.Event) {
 	case l.events <- ev:
 	case <-l.done:
 	}
+}
+
+func (l *NetLink) asSelf(ev world.Event) world.Event {
+	if m, ok := ev.(world.EntityMoved); ok && m.ID == l.self {
+		return world.SelfMoved{X: m.X, Y: m.Y}
+	}
+	return ev
 }

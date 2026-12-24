@@ -26,6 +26,7 @@ func Connect(addr, name string) (*NetLink, error) {
 		outbox:  make(chan string, 64),
 		events:  make(chan world.Event, 64),
 		done:    make(chan struct{}),
+		self:    name,
 	}
 	l.scanner.Buffer(make([]byte, 0, 4096), 1<<20)
 

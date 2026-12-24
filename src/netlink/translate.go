@@ -3,6 +3,7 @@ package netlink
 import (
 	"fmt"
 	"strings"
+	"strconv"
 
 	"tap/src/protocol"
 	"tap/src/world"
@@ -36,8 +37,16 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 			from , text, _ := strings.Cut(m.Args, " ")
 			return []world.Event{world.Chat{Scope: scopeOf(m.Type), From: from, Text: text}}
 		}
-		return notice(fmt.Sprintf("[%s] %s %s", label, m.Name, m.Args))
-
+		if m.Name == "POS"{
+			return translatePos(m.Args)
+		}
+		evs := notice(fmt.Sprintf("[%s] %s %s", label, m.Name, m.Args))
+		if m.Name == "PRESENCE" {
+			if action, who,_ := strings.Cut(m.Args, " "); action == "LEAVE" {
+				evs = append(evs, world.EntityLeft{ID: who})
+			}
+		}
+		return evs
 	}
 	return nil
 }
@@ -60,4 +69,17 @@ func notice(text string) []world.Event {
 
 func noticeErr(text string) []world.Event {
 	return []world.Event{world.Notice{Text: text, Error: true}}
+}
+
+func translatePos(args string) []world.Event {
+	f := strings.Fields(args)
+	if len(f) != 3 {
+		return nil
+	}
+	x, errX := strconv.ParseFloat(f[1], 64)
+	y, errY := strconv.ParseFloat(f[2], 64)
+	if errX != nil || errY != nil {
+		return nil
+	}
+	return []world.Event{world.EntityMoved{ID: f[0], X: x, Y: y}}
 }

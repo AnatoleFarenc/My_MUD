@@ -100,6 +100,11 @@ func TestTranslate(t *testing.T) {
 		{"presence", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "alice joined"}, "", notice("[room] PRESENCE alice joined")},
 		{"stats are ignored", protocol.EvtMsg{Type: protocol.EventStats, Args: "players=3"}, "", nil},
 		{"ok to chat is silent", protocol.OKMsg{}, "CHAT", nil},
+		{"position of a player", protocol.EvtMsg{Type: protocol.EventRoom, Name: "POS", Args: "bob 4.75 1.50"}, "",
+			[]world.Event{world.EntityMoved{ID: "bob", X: 4.75, Y: 1.5}}},
+		{"broken position is ignored", protocol.EvtMsg{Type: protocol.EventRoom, Name: "POS", Args: "bob x y"}, "", nil},
+		{"leave removes the player", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "LEAVE bob"}, "",
+			[]world.Event{world.Notice{Text: "[room] PRESENCE LEAVE bob"}, world.EntityLeft{ID: "bob"}}},
 	} {
 		if got := translate(c.msg, c.cmd); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %#v, want %#v", c.name, got, c.want)

@@ -25,6 +25,7 @@ type NetLink struct {
 	pending   []string
 	walk      string
 	walkDirty bool
+	self      string
 }
 
 func (l *NetLink) readLine() (string, error) {

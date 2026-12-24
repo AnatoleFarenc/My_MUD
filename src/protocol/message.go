@@ -10,7 +10,7 @@ const (
 )
 
 var eventName = map[EventType][]string{
-	EventRoom:   {"PRESENCE", "CHAT"},
+	EventRoom:   {"PRESENCE", "CHAT", "POS"},
 	EventGlobal: {"CHAT"},
 	EventGroup:  {"INVITE", "JOIN", "LEAVE", "CHAT"},
 	EventStats:  {},
