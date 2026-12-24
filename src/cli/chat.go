@@ -3,13 +3,21 @@ package cli
 import (
 	"fmt"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
+	"unicode"
 
 	"tap/src/world"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
-const chatMax = 200
+var chatScope = []string{"GLOBAL", "ROOM", "GROUP"}
+func (m model) chatScope() string {return chatScope[m.chatChanel]}
+
+const (
+	chatMax = 200
+	chatInputMax = 200
+)
 
 func (m *model) addChat(c world.Chat) {
 	m.chat = append(m.chat, c)
@@ -35,4 +43,49 @@ func (m model) chatView(rows, width int) string {
 	}
 	pad := make([]string, rows-len(all))
 	return strings.Join(append(pad, all...), "\n")
+}
+
+func (m model) handleChatKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch key.Type {
+	case tea.KeyEnter:
+		text := strings.TrimSpace(string(m.chatInput))
+		m.chatInput = nil
+		if text == "" {
+			return m, nil
+		}
+		return m, m.send(world.Request{Name: "CHAT", Args: []string{m.chatScope(), text}})
+	case tea.KeyBackspace:
+		if n := len(m.chatInput); n > 0 {
+			m.chatInput = m.chatInput[:n-1]
+		}
+	case tea.KeySpace:
+		m.appendInput([]rune{' '})
+	case tea.KeyRunes:
+		m.appendInput(key.Runes)
+	}
+	return m, nil
+}
+
+func (m *model)appendInput(r []rune){
+	for _, c := range r {
+		if unicode.IsControl(c) {
+			continue
+		}
+		if len(m.chatInput) >= chatInputMax{
+			return
+		}
+		m.chatInput = append(m.chatInput, c)
+	}
+}
+
+func (m model) chatInputView(width int) string {
+	s := "> " + string(m.chatInput)
+	if m.focus == focusChat {
+		s += "| "
+	}
+	r := []rune(s)
+	if len(r) > width {
+		r = r[len(r)-width:]
+	}
+	return string(r)
 }

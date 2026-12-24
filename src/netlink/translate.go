@@ -14,6 +14,9 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if cmd == "" {
 			return nil
 		}
+		if cmd == "CHAT" && m.Data == "" {
+			return nil
+		}
 		if m.Data == "" {
 			return notice(cmd + ": ok")
 		}

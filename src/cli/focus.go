@@ -7,28 +7,26 @@ import (
 type focus int
 
 const (
-	focusWorld focus = iota + 1
+	focusWorld focus = iota
 	focusMenu
 	focusChat
 )
 
-var currentFocus = focusWorld
-
-func (m model) getFocus(k tea.KeyMsg) focus {
-	switch k.String() {
+func (m model) nextFocus(k tea.KeyMsg) focus {
+	switch k.String(){
 	case " ":
-		if currentFocus == focusWorld {
-			currentFocus = focusMenu
-		}
-	case "enter":
-		if currentFocus == focusWorld {
-			currentFocus = focusChat
-		}
-	case "esc":
-		if currentFocus == focusMenu && len(m.menu.levels) > 1 {
+		if m.focus == focusWorld {
 			return focusMenu
 		}
-		currentFocus = focusWorld
+	case "enter":
+		if m.focus == focusWorld {
+			return focusChat
+		}
+	case "esc":
+		if m.focus == focusMenu && len(m.menu.levels) > 1 {
+			return focusMenu
+		}
+		return focusWorld
 	}
-	return currentFocus
+	return m.focus
 }

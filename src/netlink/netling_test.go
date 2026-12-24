@@ -99,6 +99,7 @@ func TestTranslate(t *testing.T) {
 			[]world.Event{world.Chat{Scope: "GLOBAL", From: "alice", Text: "hello all"}}},
 		{"presence", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "alice joined"}, "", notice("[room] PRESENCE alice joined")},
 		{"stats are ignored", protocol.EvtMsg{Type: protocol.EventStats, Args: "players=3"}, "", nil},
+		{"ok to chat is silent", protocol.OKMsg{}, "CHAT", nil},
 	} {
 		if got := translate(c.msg, c.cmd); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %#v, want %#v", c.name, got, c.want)

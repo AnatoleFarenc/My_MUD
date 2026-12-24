@@ -94,20 +94,30 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.confirm != nil {
 		return m.handleConfirm(key)
 	}
-	focus := m.getFocus(key)
+
+	prev := m.focus
+	m.focus = m.nextFocus(key)
+	if prev == focusWorld && m.focus == focusChat {
+		m.world.pending = nil
+		return m, nil
+	}
+	if prev == focusChat && m.focus != focusChat {
+		m.chatInput = nil
+	}
+
 	if m.menu.form != nil {
 		m.updateForm(key)
 		return m, nil
 	}
 
-	switch focus {
+	switch m.focus {
 	case focusWorld:
 		return m.playerMove(key)
 	case focusMenu:
 		m.message = "Menu"
 		return m.handleMenuKey(key)
 	case focusChat:
-		m.message = "Chat"
+		return m.handleChatKey(key)
 	}
 
 	return m, nil

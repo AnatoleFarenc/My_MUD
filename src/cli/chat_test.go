@@ -4,10 +4,13 @@ import (
 	"testing"
 	"fmt"
 	"strings"
+	"reflect"
 
 	"tap/src/world"
 
 	"github.com/charmbracelet/lipgloss"
+	tea "github.com/charmbracelet/bubbletea"
+
 )
 
 func TestChatIsBounded(t *testing.T) {
@@ -53,5 +56,112 @@ func TestChatViewWrapsLongMessages(t *testing.T) {
 	}
 	if used < 2 {
 		t.Fatalf("a long message should take several rows, got %d", used)
+	}
+}
+
+func typeKeys(m model, ks ...tea.KeyMsg) model {
+	for _, k := range ks {
+		next, _ := m.handleKeys(k)
+		m = next.(model)
+	}
+	return m
+}
+
+func runes(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+
+var (
+	keyEnter = tea.KeyMsg{Type: tea.KeyEnter}
+	keyEsc   = tea.KeyMsg{Type: tea.KeyEsc}
+	keyBack  = tea.KeyMsg{Type: tea.KeyBackspace}
+	keySpace = tea.KeyMsg{Type: tea.KeySpace}
+)
+
+func TestChatKeysAreTypedNotPlayed(t *testing.T) {
+	m := typeKeys(model{}, keyEnter)
+	if m.focus != focusChat || len(m.chatInput) != 0 {
+		t.Fatalf("Enter must open the chat with an empty input, got focus %v input %q", m.focus, string(m.chatInput))
+	}
+	m = typeKeys(m, runes("q"), runes("e"), keySpace, runes("h"), runes("i"))
+	if string(m.chatInput) != "qe hi" {
+		t.Fatalf("input = %q, want %q", string(m.chatInput), "qe hi")
+	}
+	if m.world.pending != nil {
+		t.Fatal("typing q/e must not queue a turn")
+	}
+	m = typeKeys(m, keyBack)
+	if string(m.chatInput) != "qe h" {
+		t.Fatalf("after backspace input = %q", string(m.chatInput))
+	}
+}
+
+func TestChatEscCancels(t *testing.T) {
+	m := typeKeys(model{}, keyEnter, runes("abc"), keyEsc)
+	if m.focus != focusWorld || len(m.chatInput) != 0 {
+		t.Fatalf("Esc must cancel: focus %v input %q", m.focus, string(m.chatInput))
+	}
+}
+
+func TestChatEnterSubmitsAndStaysInChat(t *testing.T) {
+	link := &fakeLink{}
+	m := model{link: link}
+
+	m = typeKeys(m, keyEnter, runes("hi"), keyEnter)
+	if m.focus != focusChat {
+		t.Fatalf("Enter must keep the chat focus, got %v", m.focus)
+	}
+	if len(m.chatInput) != 0 {
+		t.Fatalf("input must be empty after sending, got %q", string(m.chatInput))
+	}
+	if len(link.sent) != 1 {
+		t.Fatalf("sent %d requests, want 1", len(link.sent))
+	}
+
+	// A second message works without reopening the chat.
+	m = typeKeys(m, runes("yo"), keyEnter)
+	if len(link.sent) != 2 {
+		t.Fatalf("sent %d requests, want 2", len(link.sent))
+	}
+
+	// Only Esc gives the keys back to the game.
+	m = typeKeys(m, keyEsc)
+	if m.focus != focusWorld {
+		t.Fatalf("Esc must leave the chat, got focus %v", m.focus)
+	}
+}
+
+func TestChatInputIsBounded(t *testing.T) {
+	m := typeKeys(model{}, keyEnter, runes(strings.Repeat("x", chatInputMax+50)))
+	if len(m.chatInput) != chatInputMax {
+		t.Fatalf("input has %d runes, want %d", len(m.chatInput), chatInputMax)
+	}
+}
+
+func TestChatEnterSendsCommand(t *testing.T) {
+	link := &fakeLink{}
+	m := model{link: link}
+	m = typeKeys(m, keyEnter, runes("hello all"), keyEnter)
+
+	want := []world.Request{{Name: "CHAT", Args: []string{"GLOBAL", "hello all"}}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %v, want %v", link.sent, want)
+	}
+	if m.focus != focusChat || len(m.chatInput) != 0 {
+		t.Fatalf("after sending: focus %v, input %q", m.focus, string(m.chatInput))
+	}
+}
+
+func TestChatEmptyMessageSendsNothing(t *testing.T) {
+	link := &fakeLink{}
+	m := model{link: link}
+	typeKeys(m, keyEnter, keySpace, keyEnter)
+	if len(link.sent) != 0 {
+		t.Fatalf("an empty message must send nothing, sent %v", link.sent)
+	}
+}
+
+func TestChatInputDropsControlChars(t *testing.T) {
+	m := typeKeys(model{}, keyEnter, runes("a\nQUIT\tb"))
+	if string(m.chatInput) != "aQUITb" {
+		t.Fatalf("input = %q, control characters must be dropped", string(m.chatInput))
 	}
 }

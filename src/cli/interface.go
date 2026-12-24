@@ -56,15 +56,18 @@ type menuModel struct {
 }
 
 type model struct {
-	message string
-	menu    menuModel
-	world   worldModel
-	chat	[]world.Chat
-	journal []logLine
-	confirm *confirmModel
-	link    Link
-	width   int
-	height  int
+	message   string
+	menu      menuModel
+	world     worldModel
+	chat      []world.Chat
+	chatInput []rune
+	chatChanel int
+	focus     focus
+	journal   []logLine
+	confirm   *confirmModel
+	link      Link
+	width     int
+	height    int
 }
 
 var (
