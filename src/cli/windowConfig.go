@@ -2,7 +2,7 @@ package cli
 
 // Window
 const (
-	windowMinW = 96
+	windowMinW = 96 + helpH
 	windowMinH = 24
 )
 

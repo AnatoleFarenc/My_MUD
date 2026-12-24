@@ -2,6 +2,7 @@ package cli
 
 import (
 	"testing"
+	"strings"
 
 	"tap/src/world"
 
@@ -66,5 +67,22 @@ func TestDoorAsksConfirmation(t *testing.T) {
 	m = press(t, m, "y")
 	if len(link.sent) != 1 || link.sent[0].Name != "MOVE" || link.sent[0].Args[0] != "northeast" {
 		t.Fatalf("sent %+v, want MOVE northeast", link.sent)
+	}
+}
+
+func TestHelpLineFollowsFocus(t *testing.T) {
+	m := model{width: 200}
+	if got := m.helpLine(); !strings.Contains(got, "walk") {
+		t.Fatalf("game help = %q", got)
+	}
+
+	m = typeKeys(m, keyEnter)
+	if got := m.helpLine(); !strings.Contains(got, "channel") {
+		t.Fatalf("chat help = %q", got)
+	}
+
+	m.confirm = &confirmModel{}
+	if got := m.helpLine(); !strings.Contains(got, "confirm") {
+		t.Fatalf("confirm help = %q", got)
 	}
 }

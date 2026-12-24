@@ -11,11 +11,12 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-var chatScope = []string{"GLOBAL", "ROOM", "GROUP"}
-func (m model) chatScope() string {return chatScope[m.chatChanel]}
+var chatScopes = []string{"GLOBAL", "ROOM", "GROUP"}
+
+func (m model) chatScope() string { return chatScopes[m.chatChannel] }
 
 const (
-	chatMax = 200
+	chatMax      = 200
 	chatInputMax = 200
 )
 
@@ -60,18 +61,22 @@ func (m model) handleChatKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	case tea.KeySpace:
 		m.appendInput([]rune{' '})
+	case tea.KeyTab:
+		m.chatChannel = (m.chatChannel + 1) % len(chatScopes)
+	case tea.KeyShiftTab:
+		m.chatChannel = (m.chatChannel + len(chatScopes) - 1) % len(chatScopes)
 	case tea.KeyRunes:
 		m.appendInput(key.Runes)
 	}
 	return m, nil
 }
 
-func (m *model)appendInput(r []rune){
+func (m *model) appendInput(r []rune) {
 	for _, c := range r {
 		if unicode.IsControl(c) {
 			continue
 		}
-		if len(m.chatInput) >= chatInputMax{
+		if len(m.chatInput) >= chatInputMax {
 			return
 		}
 		m.chatInput = append(m.chatInput, c)

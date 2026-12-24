@@ -15,7 +15,7 @@ const (
 )
 
 func (m model) viewLayout() string {
-	topH := m.height - panelH
+	topH := m.height - panelH - helpH
 	chatW := max(minChatW, m.width/4)
 	viewW := m.width - chatW
 	textW := m.width - maxVisibleMenu*panelW - statusW
@@ -27,7 +27,7 @@ func (m model) viewLayout() string {
 		viewBox = box("VIEW", "", viewW, topH, false)
 	}
 	history := box("CHAT", m.chatView(topH-chatInputH-chatChrome, chatW-chatPad), chatW, topH-chatInputH, false)
-	channel := box("", m.chatScope(), channelW, chatInputH, false)
+	channel := box("", m.chatScope(), channelW, chatInputH, m.focus == focusChat)
 	input := box("", m.chatInputView(chatW-channelW-chatPad), chatW-channelW, chatInputH, m.focus == focusChat)
 
 	chatCol := lipgloss.JoinVertical(lipgloss.Left,
@@ -44,5 +44,5 @@ func (m model) viewLayout() string {
 	status := box("STATUS", "", statusW, panelH, false)
 	bottom := lipgloss.JoinHorizontal(lipgloss.Top, menuZone, text, status)
 
-	return lipgloss.JoinVertical(lipgloss.Left, top, bottom)
+	return lipgloss.JoinVertical(lipgloss.Left, top, bottom, m.helpLine())
 }

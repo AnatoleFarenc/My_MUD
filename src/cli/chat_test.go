@@ -165,3 +165,44 @@ func TestChatInputDropsControlChars(t *testing.T) {
 		t.Fatalf("input = %q, control characters must be dropped", string(m.chatInput))
 	}
 }
+
+var (
+	keyTab      = tea.KeyMsg{Type: tea.KeyTab}
+	keyShiftTab = tea.KeyMsg{Type: tea.KeyShiftTab}
+)
+
+func TestChatTabCyclesChannels(t *testing.T) {
+	m := typeKeys(model{}, keyEnter)
+	if m.chatScope() != "GLOBAL" {
+		t.Fatalf("default channel = %s, want GLOBAL", m.chatScope())
+	}
+	want := []string{"ROOM", "GROUP", "GLOBAL"}
+	for _, w := range want {
+		m = typeKeys(m, keyTab)
+		if m.chatScope() != w {
+			t.Fatalf("after Tab channel = %s, want %s", m.chatScope(), w)
+		}
+	}
+	m = typeKeys(m, keyShiftTab) // back from GLOBAL wraps to GROUP
+	if m.chatScope() != "GROUP" {
+		t.Fatalf("after Shift+Tab channel = %s, want GROUP", m.chatScope())
+	}
+}
+
+func TestChatSendsToTheActiveChannel(t *testing.T) {
+	link := &fakeLink{}
+	m := model{link: link}
+	typeKeys(m, keyEnter, keyTab, runes("hi"), keyEnter)
+
+	want := []world.Request{{Name: "CHAT", Args: []string{"ROOM", "hi"}}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %v, want %v", link.sent, want)
+	}
+}
+
+func TestTabDoesNothingOutsideChat(t *testing.T) {
+	m := typeKeys(model{}, keyTab)
+	if m.chatChannel != 0 {
+		t.Fatalf("Tab in the game must not change the channel, got %d", m.chatChannel)
+	}
+}
