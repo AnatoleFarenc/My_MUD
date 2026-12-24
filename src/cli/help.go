@@ -1,0 +1,23 @@
+package cli
+
+import "github.com/charmbracelet/lipgloss"
+
+const helpH = 1
+
+func (m model) helpLine() string {
+	var s string
+	switch {
+	case m.confirm != nil:
+		s = "y/Enter confirm   n/Esc cancel"
+	case m.focus == focusChat:
+		s = "Enter send   Tab / Shift+Tab channel   Esc back to the game"
+	case m.focus == focusMenu:
+		s = "arrows move   Enter select   Esc back"
+	default:
+		s = "w a s d / arrows walk   q e turn   f interact   Space menu   Enter chat   Ctrl+C quit"
+	}
+	return lipgloss.NewStyle().
+		MaxWidth(m.width).
+		Foreground(lipgloss.Color("8")).
+		Render(s)
+}
