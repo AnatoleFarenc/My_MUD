@@ -13,7 +13,7 @@ import (
 
 var chatScopes = []string{"GLOBAL", "ROOM", "GROUP"}
 
-func (m model) chatScope() string { return chatScopes[m.chatChannel] }
+func (m model) chatScope() string { return chatScopes[m.chat.channel] }
 
 const (
 	chatMax      = 200
@@ -21,9 +21,9 @@ const (
 )
 
 func (m *model) addChat(c world.Chat) {
-	m.chat = append(m.chat, c)
-	if len(m.chat) > chatMax {
-		m.chat = m.chat[len(m.chat)-chatMax:]
+	m.chat.messages = append(m.chat.messages, c)
+	if len(m.chat.messages) > chatMax {
+		m.chat.messages = m.chat.messages[len(m.chat.messages)-chatMax:]
 	}
 }
 
@@ -33,7 +33,7 @@ func (m model) chatView(rows, width int) string {
 	}
 	wrap := lipgloss.NewStyle().Width(width)
 	var all []string
-	for _, c := range m.chat {
+	for _, c := range m.chat.messages {
 		line := fmt.Sprintf("[%s] %s: %s", strings.ToLower(c.Scope), c.From, c.Text)
 		for _, r := range strings.Split(wrap.Render(line), "\n") {
 			all = append(all, strings.TrimRight(r, " "))
@@ -49,22 +49,22 @@ func (m model) chatView(rows, width int) string {
 func (m model) handleChatKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch key.Type {
 	case tea.KeyEnter:
-		text := strings.TrimSpace(string(m.chatInput))
-		m.chatInput = nil
+		text := strings.TrimSpace(string(m.chat.input))
+		m.chat.input = nil
 		if text == "" {
 			return m, nil
 		}
 		return m, m.send(world.Request{Name: "CHAT", Args: []string{m.chatScope(), text}})
 	case tea.KeyBackspace:
-		if n := len(m.chatInput); n > 0 {
-			m.chatInput = m.chatInput[:n-1]
+		if n := len(m.chat.input); n > 0 {
+			m.chat.input = m.chat.input[:n-1]
 		}
 	case tea.KeySpace:
 		m.appendInput([]rune{' '})
 	case tea.KeyTab:
-		m.chatChannel = (m.chatChannel + 1) % len(chatScopes)
+		m.chat.channel = (m.chat.channel + 1) % len(chatScopes)
 	case tea.KeyShiftTab:
-		m.chatChannel = (m.chatChannel + len(chatScopes) - 1) % len(chatScopes)
+		m.chat.channel = (m.chat.channel + len(chatScopes) - 1) % len(chatScopes)
 	case tea.KeyRunes:
 		m.appendInput(key.Runes)
 	}
@@ -76,15 +76,15 @@ func (m *model) appendInput(r []rune) {
 		if unicode.IsControl(c) {
 			continue
 		}
-		if len(m.chatInput) >= chatInputMax {
+		if len(m.chat.input) >= chatInputMax {
 			return
 		}
-		m.chatInput = append(m.chatInput, c)
+		m.chat.input = append(m.chat.input, c)
 	}
 }
 
 func (m model) chatInputView(width int) string {
-	s := "> " + string(m.chatInput)
+	s := "> " + string(m.chat.input)
 	if m.focus == focusChat {
 		s += "| "
 	}

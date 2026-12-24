@@ -1,16 +1,15 @@
 package cli
 
 import (
-	"testing"
 	"fmt"
-	"strings"
 	"reflect"
+	"strings"
+	"testing"
 
 	"tap/src/world"
 
-	"github.com/charmbracelet/lipgloss"
 	tea "github.com/charmbracelet/bubbletea"
-
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestChatIsBounded(t *testing.T) {
@@ -18,11 +17,11 @@ func TestChatIsBounded(t *testing.T) {
 	for i := 0; i < chatMax+5; i++ {
 		m.addChat(world.Chat{Scope: "ROOM", From: "a", Text: fmt.Sprint(i)})
 	}
-	if len(m.chat) != chatMax {
-		t.Fatalf("history has %d messages, want %d", len(m.chat), chatMax)
+	if len(m.chat.messages) != chatMax {
+		t.Fatalf("history has %d messages, want %d", len(m.chat.messages), chatMax)
 	}
-	if m.chat[0].Text != "5" {
-		t.Fatalf("oldest kept = %q, want 5", m.chat[0].Text)
+	if m.chat.messages[0].Text != "5" {
+		t.Fatalf("oldest kept = %q, want 5", m.chat.messages[0].Text)
 	}
 }
 
@@ -78,26 +77,26 @@ var (
 
 func TestChatKeysAreTypedNotPlayed(t *testing.T) {
 	m := typeKeys(model{}, keyEnter)
-	if m.focus != focusChat || len(m.chatInput) != 0 {
-		t.Fatalf("Enter must open the chat with an empty input, got focus %v input %q", m.focus, string(m.chatInput))
+	if m.focus != focusChat || len(m.chat.input) != 0 {
+		t.Fatalf("Enter must open the chat with an empty input, got focus %v input %q", m.focus, string(m.chat.input))
 	}
 	m = typeKeys(m, runes("q"), runes("e"), keySpace, runes("h"), runes("i"))
-	if string(m.chatInput) != "qe hi" {
-		t.Fatalf("input = %q, want %q", string(m.chatInput), "qe hi")
+	if string(m.chat.input) != "qe hi" {
+		t.Fatalf("input = %q, want %q", string(m.chat.input), "qe hi")
 	}
 	if m.world.pending != nil {
 		t.Fatal("typing q/e must not queue a turn")
 	}
 	m = typeKeys(m, keyBack)
-	if string(m.chatInput) != "qe h" {
-		t.Fatalf("after backspace input = %q", string(m.chatInput))
+	if string(m.chat.input) != "qe h" {
+		t.Fatalf("after backspace input = %q", string(m.chat.input))
 	}
 }
 
 func TestChatEscCancels(t *testing.T) {
 	m := typeKeys(model{}, keyEnter, runes("abc"), keyEsc)
-	if m.focus != focusWorld || len(m.chatInput) != 0 {
-		t.Fatalf("Esc must cancel: focus %v input %q", m.focus, string(m.chatInput))
+	if m.focus != focusWorld || len(m.chat.input) != 0 {
+		t.Fatalf("Esc must cancel: focus %v input %q", m.focus, string(m.chat.input))
 	}
 }
 
@@ -109,8 +108,8 @@ func TestChatEnterSubmitsAndStaysInChat(t *testing.T) {
 	if m.focus != focusChat {
 		t.Fatalf("Enter must keep the chat focus, got %v", m.focus)
 	}
-	if len(m.chatInput) != 0 {
-		t.Fatalf("input must be empty after sending, got %q", string(m.chatInput))
+	if len(m.chat.input) != 0 {
+		t.Fatalf("input must be empty after sending, got %q", string(m.chat.input))
 	}
 	if len(link.sent) != 1 {
 		t.Fatalf("sent %d requests, want 1", len(link.sent))
@@ -131,8 +130,8 @@ func TestChatEnterSubmitsAndStaysInChat(t *testing.T) {
 
 func TestChatInputIsBounded(t *testing.T) {
 	m := typeKeys(model{}, keyEnter, runes(strings.Repeat("x", chatInputMax+50)))
-	if len(m.chatInput) != chatInputMax {
-		t.Fatalf("input has %d runes, want %d", len(m.chatInput), chatInputMax)
+	if len(m.chat.input) != chatInputMax {
+		t.Fatalf("input has %d runes, want %d", len(m.chat.input), chatInputMax)
 	}
 }
 
@@ -145,8 +144,8 @@ func TestChatEnterSendsCommand(t *testing.T) {
 	if !reflect.DeepEqual(link.sent, want) {
 		t.Fatalf("sent %v, want %v", link.sent, want)
 	}
-	if m.focus != focusChat || len(m.chatInput) != 0 {
-		t.Fatalf("after sending: focus %v, input %q", m.focus, string(m.chatInput))
+	if m.focus != focusChat || len(m.chat.input) != 0 {
+		t.Fatalf("after sending: focus %v, input %q", m.focus, string(m.chat.input))
 	}
 }
 
@@ -161,8 +160,8 @@ func TestChatEmptyMessageSendsNothing(t *testing.T) {
 
 func TestChatInputDropsControlChars(t *testing.T) {
 	m := typeKeys(model{}, keyEnter, runes("a\nQUIT\tb"))
-	if string(m.chatInput) != "aQUITb" {
-		t.Fatalf("input = %q, control characters must be dropped", string(m.chatInput))
+	if string(m.chat.input) != "aQUITb" {
+		t.Fatalf("input = %q, control characters must be dropped", string(m.chat.input))
 	}
 }
 
@@ -202,7 +201,7 @@ func TestChatSendsToTheActiveChannel(t *testing.T) {
 
 func TestTabDoesNothingOutsideChat(t *testing.T) {
 	m := typeKeys(model{}, keyTab)
-	if m.chatChannel != 0 {
-		t.Fatalf("Tab in the game must not change the channel, got %d", m.chatChannel)
+	if m.chat.channel != 0 {
+		t.Fatalf("Tab in the game must not change the channel, got %d", m.chat.channel)
 	}
 }

@@ -55,19 +55,23 @@ type menuModel struct {
 	form   *argumentForm
 }
 
+type chatModel struct {
+	messages []world.Chat
+	input    []rune
+	channel  int
+}
+
 type model struct {
-	message     string
-	menu        menuModel
-	world       worldModel
-	chat        []world.Chat
-	chatInput   []rune
-	chatChannel int
-	focus       focus
-	journal     []logLine
-	confirm     *confirmModel
-	link        Link
-	width       int
-	height      int
+	message string
+	menu    menuModel
+	world   worldModel
+	chat    chatModel
+	focus   focus
+	journal []logLine
+	confirm *confirmModel
+	link    Link
+	width   int
+	height  int
 }
 
 var (

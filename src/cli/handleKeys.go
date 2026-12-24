@@ -102,7 +102,7 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 	if prev == focusChat && m.focus != focusChat {
-		m.chatInput = nil
+		m.chat.input = nil
 	}
 
 	if m.menu.form != nil {
