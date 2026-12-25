@@ -12,4 +12,9 @@ type Room struct {
 
 type RoomLooked struct {Room Room}
 
+type PlayerEntered struct {ID string}
+type RoomChanged struct {ID string}
+
 func (RoomLooked) isEvent() {}
+func (PlayerEntered) isEvent() {}
+func (RoomChanged) isEvent() {}

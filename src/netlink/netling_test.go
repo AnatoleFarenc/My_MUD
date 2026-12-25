@@ -88,7 +88,8 @@ func TestTranslate(t *testing.T) {
 		cmd  string
 		want []world.Event
 	}{
-		{"ok with data", protocol.OKMsg{Data: "room=loc.alley1"}, "MOVE", notice("MOVE: room=loc.alley1")},
+		{"ok with data", protocol.OKMsg{Data: "room=loc.alley1"}, "MOVE",
+			append(notice("MOVE: room=loc.alley1"), world.RoomChanged{ID: "loc.alley1"})},
 		{"ok without data", protocol.OKMsg{}, "TAKE", notice("TAKE: ok")},
 		{"ok nobody asked for", protocol.OKMsg{Data: "x"}, "", nil},
 		{"error", protocol.ErrMsg{Code: 301, Text: "NO_EXIT"}, "MOVE", noticeErr("MOVE: error 301 NO_EXIT")},

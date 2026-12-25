@@ -3,6 +3,7 @@ package cli
 import (
 	"testing"
 	"strings"
+	"reflect"
 
 	"tap/src/world"
 
@@ -84,5 +85,14 @@ func TestHelpLineFollowsFocus(t *testing.T) {
 	m.confirm = &confirmModel{}
 	if got := m.helpLine(); !strings.Contains(got, "confirm") {
 		t.Fatalf("confirm help = %q", got)
+	}
+}
+
+func TestLookCmdSendsLook(t *testing.T) {
+	link := &fakeLink{}
+	lookCmd(link)() // run the command as Bubble Tea would
+	want := []world.Request{{Name: "LOOK"}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %v, want %v", link.sent, want)
 	}
 }

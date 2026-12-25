@@ -288,3 +288,44 @@ func TestApplyRoomLooked(t *testing.T) {
 		t.Fatal("a LOOK is text only: it must not invalidate the frame cache")
 	}
 }
+
+func TestApplyPlayerEntered(t *testing.T) {
+	s := NewState(nil)
+	s.Room = Room{ID: "r", Players: []string{"anate"}}
+	s.Apply(PlayerEntered{ID: "bob"})
+	s.Apply(PlayerEntered{ID: "bob"}) // twice: no duplicate
+	if !reflect.DeepEqual(s.Room.Players, []string{"anate", "bob"}) {
+		t.Fatalf("players = %v", s.Room.Players)
+	}
+}
+
+func TestApplyEntityLeftRemovesFromRoom(t *testing.T) {
+	s := NewState(nil)
+	s.Room = Room{ID: "r", Players: []string{"anate", "bob"}}
+	s.Apply(EntityMoved{ID: "bob", X: 1, Y: 1})
+	s.Apply(EntityLeft{ID: "bob"})
+	if !reflect.DeepEqual(s.Room.Players, []string{"anate"}) {
+		t.Fatalf("players = %v", s.Room.Players)
+	}
+	if _, ok := s.Others["bob"]; ok {
+		t.Fatal("bob must also leave the scene")
+	}
+}
+
+func TestApplyRoomChangedForgetsTheOldRoom(t *testing.T) {
+	s := NewState(nil)
+	s.Room = Room{ID: "old", Name: "Old"}
+	s.Apply(EntityMoved{ID: "bob", X: 1, Y: 1})
+	s.Apply(ItemSpawned{ID: "i1", Kind: "key", X: 2, Y: 2})
+	s.Apply(DoorSpawned{ID: "d1", Exit: "north", X: 3, Y: 3})
+	v := s.Version
+
+	s.Apply(RoomChanged{ID: "new"})
+
+	if s.Room.ID != "" || len(s.Others) != 0 || len(s.Items) != 0 || len(s.Doors) != 0 {
+		t.Fatalf("old room must be forgotten: %+v", s)
+	}
+	if s.Version == v {
+		t.Fatal("the scene changed: the frame cache must be invalidated")
+	}
+}

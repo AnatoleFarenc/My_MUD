@@ -34,3 +34,26 @@ func TestTranslateLookBrokenJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestTranslateRoomEvents(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  protocol.Message
+		cmd  string
+		want []world.Event
+	}{
+		{"move confirmed", protocol.OKMsg{Data: "room=loc.corridor"}, "MOVE",
+			[]world.Event{world.Notice{Text: "MOVE: room=loc.corridor"}, world.RoomChanged{ID: "loc.corridor"}}},
+		{"move reply without a room", protocol.OKMsg{Data: "x"}, "MOVE",
+			[]world.Event{world.Notice{Text: "MOVE: x"}}},
+		{"player enters", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "ENTER bob"}, "",
+			[]world.Event{world.Notice{Text: "[room] PRESENCE ENTER bob"}, world.PlayerEntered{ID: "bob"}}},
+		{"player leaves", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "LEAVE bob"}, "",
+			[]world.Event{world.Notice{Text: "[room] PRESENCE LEAVE bob"}, world.EntityLeft{ID: "bob"}}},
+	}
+	for _, c := range cases {
+		if got := translate(c.msg, c.cmd); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s:\n got %#v\nwant %#v", c.name, got, c.want)
+		}
+	}
+}

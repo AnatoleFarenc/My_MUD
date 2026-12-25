@@ -18,6 +18,11 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if cmd == "CHAT" && m.Data == "" {
 			return nil
 		}
+		if cmd == "MOVE" {
+			if id, ok := strings.CutPrefix(m.Data, "room="); ok && id != ""{
+				return append(notice("MOVE: "+m.Data), world.RoomChanged{ID: id})
+			}
+		}
 		if cmd == "LOOK" {
 			if room, ok := parseLook(m.Data); ok {
 				return []world.Event{world.RoomLooked{Room: room}}
@@ -48,7 +53,11 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		}
 		evs := notice(fmt.Sprintf("[%s] %s %s", label, m.Name, m.Args))
 		if m.Name == "PRESENCE" {
-			if action, who,_ := strings.Cut(m.Args, " "); action == "LEAVE" {
+			action, who,_ := strings.Cut(m.Args, " ")
+			switch action {
+			case "ENTER":
+				evs = append(evs, world.PlayerEntered{ID: who})
+			case "LEAVE":
 				evs = append(evs, world.EntityLeft{ID: who})
 			}
 		}

@@ -3,6 +3,8 @@ package world
 import (
 	"math"
 	"strconv"
+	"sort"
+	"slices"
 )
 
 func (s *State) Do(a Action) []Request {
@@ -97,6 +99,18 @@ func (s *State) Apply(e Event) {
 			delete(s.Others, e.ID)
 			s.touch()
 		}
+		s.Room.Players = slices.DeleteFunc(slices.Clone(s.Room.Players), func(p string) bool {return p == e.ID})
+	case PlayerEntered:
+		if !slices.Contains(s.Room.Players, e.ID) {
+			s.Room.Players = append(slices.Clone(s.Room.Players), e.ID)
+			sort.Strings(s.Room.Players)
+		}
+	case RoomChanged:
+		s.Room = Room{}
+		clear(s.Others)
+		clear(s.Items)
+		clear(s.Doors)
+		s.touch()
 	case ItemSpawned:
 		it := Item{Kind: e.Kind, Pos: Position{X: e.X, Y: e.Y}}
 		if old, ok := s.Items[e.ID]; !ok || old != it {

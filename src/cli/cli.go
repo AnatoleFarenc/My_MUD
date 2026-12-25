@@ -21,7 +21,7 @@ const (
 func (m model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tick()}
 	if m.link != nil {
-		cmds = append(cmds, waitEvent(m.link.Events()))
+		cmds = append(cmds, waitEvent(m.link.Events()), lookCmd(m.link))
 	}
 	return tea.Batch(cmds...)
 }
@@ -49,7 +49,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.link == nil {
 			return m, nil
 		}
-		return m, waitEvent(m.link.Events())
+		cmds := []tea.Cmd{waitEvent(m.link.Events())}
+		if _, ok := msg.ev.(world.RoomChanged); ok {
+			cmds = append(cmds, lookCmd(m.link))
+		}
+		return m, tea.Batch(cmds...)
 	}
 	return m, nil
 }
@@ -61,6 +65,13 @@ func (m model) View() string {
 		return fmt.Sprintf("terminal too small (%dx%d min), now %dx%d", windowMinW, windowMinH, m.width, m.height)
 	}
 	return m.viewLayout()
+}
+
+func lookCmd(link Link) tea.Cmd {
+	return func() tea.Msg {
+		link.Send(world.Request{Name: "LOOK"})
+		return nil
+	}
 }
 
 func openLink(addr, name string) (Link, error) {
