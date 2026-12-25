@@ -114,5 +114,7 @@ func (s *State) Apply(e Event) {
 			delete(s.Items, e.ID)
 			s.touch()
 		}
+	case RoomLooked:
+		s.Room = e.Room
 	}
 }

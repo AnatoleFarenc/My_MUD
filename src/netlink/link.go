@@ -2,14 +2,26 @@ package netlink
 
 import (
 	"strings"
+	"unicode"
 
 	"tap/src/world"
 )
 
 var noReply = map[string]bool{"WALK": true}
 
-func (l *NetLink) Send(r world.Request) {
+func wireLine(r world.Request) string {
 	line := strings.Join(append([]string{r.Name}, r.Args...), " ")
+	return strings.Map(func(c rune) rune {
+		if unicode.IsControl(c) {
+			return -1
+		}
+		return c
+	}, line)
+}
+
+
+func (l *NetLink) Send(r world.Request) {
+	line := wireLine(r)
 
 	if r.Name == "WALK" {
 		l.mu.Lock()

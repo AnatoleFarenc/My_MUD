@@ -3,6 +3,7 @@ package cli
 import (
 	"strings"
 	"tap/src/protocol"
+	"tap/src/world"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -39,7 +40,7 @@ func (m *model) selectCurrent() {
 			args:    command.Args,
 		}
 	default:
-		m.message = "-> " + strings.Join(path, " ")
+		m.sendPath(path, nil)
 	}
 }
 
@@ -117,8 +118,7 @@ func (m *model) addArgument(value string) {
 	f.err = ""
 
 	if f.current == len(f.args) {
-		parts := append(append([]string(nil), f.command...), f.values...)
-		m.message = "-> " + strings.Join(parts, " ")
+		m.sendPath(f.command, f.values)
 		m.menu.form = nil
 	}
 }
@@ -157,4 +157,13 @@ func (m *model) moveMenu(key string) {
 			level.cursor++
 		}
 	}
+}
+
+func (m *model) sendPath(path, values []string) {
+	parts := append(append([]string(nil), path...), values...)
+	args := parts[1:]
+	if len(args) == 0 {
+		args = nil
+	}
+	m.send(world.Request{Name: parts[0], Args: args})
 }

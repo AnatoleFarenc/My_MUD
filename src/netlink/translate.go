@@ -18,6 +18,12 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if cmd == "CHAT" && m.Data == "" {
 			return nil
 		}
+		if cmd == "LOOK" {
+			if room, ok := parseLook(m.Data); ok {
+				return []world.Event{world.RoomLooked{Room: room}}
+			}
+			return noticeErr("LOOK: unreadable reply")
+		}
 		if m.Data == "" {
 			return notice(cmd + ": ok")
 		}

@@ -276,3 +276,15 @@ func TestNearestTargetPicksClosest(t *testing.T) {
 		t.Fatalf("got %+v, want the key", got)
 	}
 }
+
+func TestApplyRoomLooked(t *testing.T) {
+	s := NewState(nil)
+	v := s.Version
+	s.Apply(RoomLooked{Room: Room{ID: "loc.lobby", Name: "The Still Lobby"}})
+	if s.Room.Name != "The Still Lobby" {
+		t.Fatalf("room = %+v", s.Room)
+	}
+	if s.Version != v {
+		t.Fatal("a LOOK is text only: it must not invalidate the frame cache")
+	}
+}

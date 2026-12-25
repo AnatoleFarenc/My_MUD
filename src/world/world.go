@@ -72,7 +72,7 @@ type State struct {
 	Doors   map[string]Door
 	Version uint64
 	walls   Collider
-	room    Room
+	Room    Room
 }
 
 func NewState(c Collider) *State {

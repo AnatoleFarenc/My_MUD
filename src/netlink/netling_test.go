@@ -202,3 +202,21 @@ func TestWalkIsCoalesced(t *testing.T) {
 		t.Fatalf("last line = %q, the newest position must win", last)
 	}
 }
+
+func TestWireLineStripsControlCharacters(t *testing.T) {
+	cases := []struct {
+		req  world.Request
+		want string
+	}{
+		{world.Request{Name: "LOOK"}, "LOOK"},
+		{world.Request{Name: "GROUP", Args: []string{"CREATE"}}, "GROUP CREATE"},
+		{world.Request{Name: "CHAT", Args: []string{"ROOM", "hello all"}}, "CHAT ROOM hello all"},
+		{world.Request{Name: "CHAT", Args: []string{"ROOM", "hi\nQUIT"}}, "CHAT ROOM hiQUIT"},
+		{world.Request{Name: "TAKE", Args: []string{"a\r\nb\tc"}}, "TAKE abc"},
+	}
+	for _, c := range cases {
+		if got := wireLine(c.req); got != c.want {
+			t.Errorf("wireLine(%v) = %q, want %q", c.req, got, c.want)
+		}
+	}
+}

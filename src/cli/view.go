@@ -41,7 +41,7 @@ func (m model) viewLayout() string {
 		Height(panelH).
 		Render(lipgloss.JoinHorizontal(lipgloss.Top, menuPanels...))
 	text := box("LOG", m.journalView(panelH-journalChrome, textW-4), textW, panelH, false)
-	status := box("STATUS", "", statusW, panelH, false)
+	status := box("STATUS", m.statusView(panelH-7, statusW-2), statusW, panelH, false)
 	bottom := lipgloss.JoinHorizontal(lipgloss.Top, menuZone, text, status)
 
 	return lipgloss.JoinVertical(lipgloss.Left, top, bottom, m.helpLine())
