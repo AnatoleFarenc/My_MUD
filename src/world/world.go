@@ -56,7 +56,7 @@ type Notice struct {
 }
 
 type Chat struct {
-	Scope string // ROOM GLOBAL GROUP
+	Scope string
 	From  string
 	Text  string
 }
@@ -74,6 +74,9 @@ type State struct {
 	walls     Collider
 	Room      Room
 	Inventory []string
+	HP, MaxHP int
+	Condition string
+	Online    int
 }
 
 func NewState(c Collider) *State {

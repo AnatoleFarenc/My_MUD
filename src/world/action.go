@@ -142,5 +142,9 @@ func (s *State) Apply(e Event) {
 		}
 	case RoomLooked:
 		s.Room = e.Room
+	case VitalsUpdated:
+		s.HP, s.MaxHP, s.Condition = e.HP, e.MaxHP, e.Condition
+	case OnlineCounted:
+		s.Online = e.N
 	}
 }

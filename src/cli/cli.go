@@ -22,7 +22,13 @@ const (
 func (m model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tick()}
 	if m.link != nil {
-		cmds = append(cmds, waitEvent(m.link.Events()), lookCmd(m.link), askCmd(m.link, "INVENTORY"))
+		cmds = append(cmds,
+			waitEvent(m.link.Events()),
+			lookCmd(m.link),
+			askCmd(m.link, "INVENTORY"),
+			askCmd(m.link, "STATUS"),
+			askCmd(m.link, "WHO"),
+		)
 	}
 	return tea.Batch(cmds...)
 }
@@ -35,7 +41,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		return m.handleKeys(msg)
 	case moveTickMsg:
-		if m.quitDue(time.Now()){
+		if m.quitDue(time.Now()) {
 			return m, tea.Quit
 		}
 		return m.onMoveTick()

@@ -18,6 +18,16 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if cmd == "CHAT" && m.Data == "" {
 			return nil
 		}
+		if cmd == "STATUS" {
+			v, ok := parseStatus(m.Data)
+			if !ok {
+				return noticeErr("STATUS: unreadable reply")
+			}
+			return append(notice(fmt.Sprintf("STATUS: %d/%d %s", v.HP, v.MaxHP, v.Condition)), v)
+		}
+		if n, ok := parseOnline(m.Data); ok && cmd == "WHO" {
+			return append(notice("WHO: "+m.Data), world.OnlineCounted{N: n})
+		}
 		if cmd == "QUIT" {
 			return append(notice("QUIT: "+m.Data), world.SessionEnded{})
 		}
@@ -57,6 +67,9 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		return []world.Event{world.Notice{Text: text, Error: true}}
 	case protocol.EvtMsg:
 		if m.Type == protocol.EventStats {
+			if n, ok := parseOnline(m.Args); ok {
+				return []world.Event{world.OnlineCounted{N: n}}
+			}
 			return nil
 		}
 		label := strings.ToLower(string(m.Type))

@@ -55,3 +55,43 @@ func TestStatusViewKeepsTheTop(t *testing.T) {
 		t.Fatalf("a small box must keep name and exits first, got %q", got)
 	}
 }
+
+func TestHealthBar(t *testing.T) {
+	cases := []struct {
+		hp, maxHP, width int
+		want             string
+	}{
+		{100, 100, 10, "██████████"},
+		{50, 100, 10, "█████░░░░░"},
+		{0, 100, 10, "░░░░░░░░░░"},
+		{1, 100, 10, "█░░░░░░░░░"},   // alive: at least one cell
+		{150, 100, 10, "██████████"}, // clamped
+		{-5, 100, 10, "░░░░░░░░░░"},
+		{10, 0, 4, "░░░░"}, // unknown max
+	}
+	for _, c := range cases {
+		if got := healthBar(c.hp, c.maxHP, c.width); got != c.want {
+			t.Errorf("healthBar(%d,%d,%d) = %q, want %q", c.hp, c.maxHP, c.width, got, c.want)
+		}
+	}
+}
+
+func TestStatusViewShowsVitalsAndOnline(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	st := m.world.state
+	st.HP, st.MaxHP, st.Condition, st.Online = 80, 100, "healthy", 3
+
+	got := m.statusView(10, 40)
+	for _, want := range []string{"80/100", "State: healthy", "Online: 3", "No room info yet"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("view lacks %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestStatusViewHidesUnknownVitals(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	if got := m.statusView(10, 40); got != "No room info yet" {
+		t.Fatalf("view = %q", got)
+	}
+}

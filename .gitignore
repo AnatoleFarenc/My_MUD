@@ -9,3 +9,6 @@
 *.out
 *.prof
 coverage.html
+
+# Local tooling
+/tools/

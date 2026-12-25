@@ -64,16 +64,16 @@ type chatModel struct {
 }
 
 type model struct {
-	message string
-	menu    menuModel
-	world   worldModel
-	chat    chatModel
-	focus   focus
-	journal []logLine
-	confirm *confirmModel
-	link    Link
-	width   int
-	height  int
+	message      string
+	menu         menuModel
+	world        worldModel
+	chat         chatModel
+	focus        focus
+	journal      []logLine
+	confirm      *confirmModel
+	link         Link
+	width        int
+	height       int
 	quitDeadline time.Time
 }
 

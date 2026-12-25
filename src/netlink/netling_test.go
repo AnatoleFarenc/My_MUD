@@ -99,7 +99,7 @@ func TestTranslate(t *testing.T) {
 		{"global chat", protocol.EvtMsg{Type: protocol.EventGlobal, Name: "CHAT", Args: "alice hello all"}, "",
 			[]world.Event{world.Chat{Scope: "GLOBAL", From: "alice", Text: "hello all"}}},
 		{"presence", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "alice joined"}, "", notice("[room] PRESENCE alice joined")},
-		{"stats are ignored", protocol.EvtMsg{Type: protocol.EventStats, Args: "players=3"}, "", nil},
+		{"stats update the player count silently", protocol.EvtMsg{Type: protocol.EventStats, Args: "players=3"}, "", []world.Event{world.OnlineCounted{N: 3}}},
 		{"ok to chat is silent", protocol.OKMsg{}, "CHAT", nil},
 		{"position of a player", protocol.EvtMsg{Type: protocol.EventRoom, Name: "POS", Args: "bob 4.75 1.50"}, "",
 			[]world.Event{world.EntityMoved{ID: "bob", X: 4.75, Y: 1.5}}},
@@ -218,6 +218,34 @@ func TestWireLineStripsControlCharacters(t *testing.T) {
 	for _, c := range cases {
 		if got := wireLine(c.req); got != c.want {
 			t.Errorf("wireLine(%v) = %q, want %q", c.req, got, c.want)
+		}
+	}
+}
+
+func TestTranslateStatusAndOnline(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  protocol.Message
+		cmd  string
+		want []world.Event
+	}{
+		{"status", protocol.OKMsg{Data: `{"hp": 80, "max_hp": 100, "status": "healthy"}`}, "STATUS",
+			[]world.Event{world.Notice{Text: "STATUS: 80/100 healthy"}, world.VitalsUpdated{HP: 80, MaxHP: 100, Condition: "healthy"}}},
+		{"status without max_hp", protocol.OKMsg{Data: `{"hp": 80}`}, "STATUS",
+			[]world.Event{world.Notice{Text: "STATUS: unreadable reply", Error: true}}},
+		{"status not json", protocol.OKMsg{Data: `fine`}, "STATUS",
+			[]world.Event{world.Notice{Text: "STATUS: unreadable reply", Error: true}}},
+		{"who", protocol.OKMsg{Data: "players=3"}, "WHO",
+			[]world.Event{world.Notice{Text: "WHO: players=3"}, world.OnlineCounted{N: 3}}},
+		{"who unreadable keeps the plain notice", protocol.OKMsg{Data: "players=many"}, "WHO",
+			[]world.Event{world.Notice{Text: "WHO: players=many"}}},
+		{"stats event is silent", protocol.EvtMsg{Type: protocol.EventStats, Args: "players=4"}, "",
+			[]world.Event{world.OnlineCounted{N: 4}}},
+		{"stats event unreadable", protocol.EvtMsg{Type: protocol.EventStats, Args: "players=-1"}, "", nil},
+	}
+	for _, c := range cases {
+		if got := translate(c.msg, c.cmd); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s:\n got %#v\nwant %#v", c.name, got, c.want)
 		}
 	}
 }

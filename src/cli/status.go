@@ -5,8 +5,6 @@ import (
 	"strings"
 
 	"tap/src/world"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 func shortID(id string) string {
@@ -46,14 +44,7 @@ func roomLines(r world.Room, width int) []string {
 		"",
 		r.Description,
 	}
-	wrap := lipgloss.NewStyle().Width(width)
-	var out []string
-	for _, l := range raw {
-		for _, row := range strings.Split(wrap.Render(l), "\n") {
-			out = append(out, strings.TrimRight(row, " "))
-		}
-	}
-	return out
+	return wrapRows(raw, width)
 }
 
 func (m model) statusView(rows, width int) string {
@@ -61,10 +52,15 @@ func (m model) statusView(rows, width int) string {
 		return ""
 	}
 	st := m.world.state
-	if st == nil || st.Room.ID == "" {
+	if st == nil {
 		return "No room info yet"
 	}
-	lines := roomLines(st.Room, width)
+	lines := wrapRows(vitalsLines(st), width)
+	if st.Room.ID == "" {
+		lines = append(lines, "No room info yet")
+	} else {
+		lines = append(lines, roomLines(st.Room, width)...)
+	}
 	if len(lines) > rows {
 		lines = lines[:rows]
 	}
