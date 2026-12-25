@@ -2,6 +2,9 @@ package cli
 
 import (
 	"strings"
+	"slices"
+	"maps"
+
 	"tap/src/protocol"
 	"tap/src/world"
 
@@ -35,21 +38,55 @@ func (m *model) selectCurrent() {
 			path:  path,
 		})
 	case len(command.Args) > 0:
-		m.menu.form = &argumentForm{
-			command: path,
-			args:    command.Args,
-		}
+		m.openForm(path, command.Args)
 	default:
 		m.sendPath(path, nil)
 	}
 }
 
 func (f *argumentForm) choices() []string {
+	if f.current < len(f.lists) && f.lists[f.current] != nil {
+		return f.lists[f.current]
+	}
 	arg := f.args[f.current]
 	if arg.Kind == protocol.ArgEnum {
 		return arg.Values
 	}
 	return nil
+}
+
+func (m *model) choicesFor(arg protocol.Arg) (list []string, ok bool) {
+	if m.world.state == nil {
+		return nil, false
+	}
+	room := m.world.state.Room
+	switch arg.Source{
+	case protocol.SourceExits:
+		return slices.Sorted(maps.Keys(room.Exits)), true
+	case protocol.SourceNPCs:
+		return slices.Clone(room.NPCs), true
+	case protocol.SourcePlayers:
+		return slices.Clone(room.Players), true
+	case protocol.SourceRoomItems:
+		return slices.Clone(room.Items), true
+	}
+	return nil, false
+}
+
+func (m *model) openForm(path []string, args []protocol.Arg) {
+	lists := make([][]string, len(args))
+	for i, arg := range args {
+		list, ok := m.choicesFor(arg)
+		if !ok {
+			continue
+		}
+		if len(list) == 0 {
+			m.message = "No " + arg.Name + " available here"
+			return
+		}
+		lists[i] = list
+	}
+	m.menu.form = &argumentForm{command: path, args: args, lists: lists}
 }
 
 func (m *model) updateForm(key tea.KeyMsg) {

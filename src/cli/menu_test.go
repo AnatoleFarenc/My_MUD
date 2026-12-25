@@ -1,17 +1,23 @@
 package cli
 
 import (
-	"testing"
 	"reflect"
+	"testing"
 
 	"tap/src/protocol"
 	"tap/src/world"
 )
 
-func menuModelT(link *fakeLink, cmds ...protocol.Command) model {
-	m := model{link: link, focus: focusMenu}
-	m.menu.levels = []menuLevel{{items: cmds}}
-	return m
+func menuModelT(link Link, cmds ...protocol.Command) model {
+	if len(cmds) == 0 {
+		cmds = protocol.Commands
+	}
+	return model{
+		link:  link,
+		focus: focusMenu,
+		world: worldModel{state: world.NewState(nil)},
+		menu:  menuModel{levels: []menuLevel{{items: cmds}}},
+	}
 }
 
 func TestMenuSendsCommandWithoutArgs(t *testing.T) {
@@ -46,5 +52,71 @@ func TestMenuSendsSubCommand(t *testing.T) {
 	want := []world.Request{{Name: "GROUP", Args: []string{"CREATE"}}}
 	if !reflect.DeepEqual(link.sent, want) {
 		t.Fatalf("sent %v, want %v", link.sent, want)
+	}
+}
+
+func TestChoicesForReadsTheRoom(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	m.world.state.Room = world.Room{
+		Exits:   map[string]string{"south": "loc.square", "east": "loc.hall"},
+		Players: []string{"alice"},
+		Items:   []string{"item.herbs"},
+		NPCs:    []string{"npc.baker"},
+	}
+	cases := []struct {
+		source protocol.Source
+		want   []string
+		ok     bool
+	}{
+		{protocol.SourceExits, []string{"east", "south"}, true}, // sorted
+		{protocol.SourcePlayers, []string{"alice"}, true},
+		{protocol.SourceRoomItems, []string{"item.herbs"}, true},
+		{protocol.SourceNPCs, []string{"npc.baker"}, true},
+		{protocol.SourceInventory, nil, false}, // not tracked yet
+		{"", nil, false},
+	}
+	for _, c := range cases {
+		got, ok := m.choicesFor(protocol.Arg{Source: c.source})
+		if ok != c.ok || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q: got %v,%v want %v,%v", c.source, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+var takeArgs = []protocol.Arg{{Name: "item", Kind: protocol.ArgRest, Source: protocol.SourceRoomItems}}
+
+func TestFormOffersLiveChoicesAndSends(t *testing.T) {
+	link := &fakeLink{}
+	m := menuModelT(link)
+	m.world.state.Room = world.Room{Items: []string{"item.herbs", "item.key"}}
+
+	m.openForm([]string{"TAKE"}, takeArgs)
+	if m.menu.form == nil || !reflect.DeepEqual(m.menu.form.choices(), []string{"item.herbs", "item.key"}) {
+		t.Fatalf("form = %+v", m.menu.form)
+	}
+
+	m.updateForm(keyEnter) // first choice
+	want := []world.Request{{Name: "TAKE", Args: []string{"item.herbs"}}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %v, want %v", link.sent, want)
+	}
+}
+
+func TestFormDoesNotOpenWithoutChoice(t *testing.T) {
+	m := menuModelT(&fakeLink{}) // no LOOK yet: empty room
+	m.openForm([]string{"TAKE"}, takeArgs)
+	if m.menu.form != nil {
+		t.Fatal("no form must open when there is nothing to choose")
+	}
+	if m.message == "" {
+		t.Fatal("the player must be told why")
+	}
+}
+
+func TestFormKeepsFreeTextWithoutSource(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	m.openForm([]string{"DROP"}, []protocol.Arg{{Name: "item", Kind: protocol.ArgRest, Source: protocol.SourceInventory}})
+	if m.menu.form == nil || m.menu.form.choices() != nil {
+		t.Fatalf("inventory must stay a free text input: %+v", m.menu.form)
 	}
 }
