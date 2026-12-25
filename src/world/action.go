@@ -2,9 +2,9 @@ package world
 
 import (
 	"math"
-	"strconv"
-	"sort"
 	"slices"
+	"sort"
+	"strconv"
 )
 
 func (s *State) Do(a Action) []Request {
@@ -99,12 +99,24 @@ func (s *State) Apply(e Event) {
 			delete(s.Others, e.ID)
 			s.touch()
 		}
-		s.Room.Players = slices.DeleteFunc(slices.Clone(s.Room.Players), func(p string) bool {return p == e.ID})
+		s.Room.Players = slices.DeleteFunc(slices.Clone(s.Room.Players), func(p string) bool { return p == e.ID })
 	case PlayerEntered:
 		if !slices.Contains(s.Room.Players, e.ID) {
 			s.Room.Players = append(slices.Clone(s.Room.Players), e.ID)
 			sort.Strings(s.Room.Players)
 		}
+	case InventoryListed:
+		s.Inventory = slices.Clone(e.Items)
+	case ItemTaken:
+		s.Room.Items = without(s.Room.Items, e.ID)
+		s.Inventory = with(s.Inventory, e.ID)
+		if _, know := s.Items[e.ID]; know {
+			delete(s.Items, e.ID)
+			s.touch()
+		}
+	case ItemDropped:
+		s.Inventory = without(s.Inventory, e.ID)
+		s.Room.Items = with(s.Room.Items, e.ID)
 	case RoomChanged:
 		s.Room = Room{}
 		clear(s.Others)

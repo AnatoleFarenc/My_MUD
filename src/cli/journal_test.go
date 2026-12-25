@@ -2,8 +2,8 @@ package cli
 
 import (
 	"fmt"
-	"testing"
 	"strings"
+	"testing"
 )
 
 func TestJournalIsBounded(t *testing.T) {

@@ -2,8 +2,8 @@ package netlink
 
 import (
 	"fmt"
-	"strings"
 	"strconv"
+	"strings"
 
 	"tap/src/protocol"
 	"tap/src/world"
@@ -18,8 +18,21 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if cmd == "CHAT" && m.Data == "" {
 			return nil
 		}
+		if cmd == "INVENTORY" {
+			items, ok := parseInventory(m.Data)
+			if !ok {
+				return noticeErr("INVENTORY: unreadable reply")
+			}
+			return append(notice("INVENTORY: "+inventoryText(items)), world.InventoryListed{Items: items})
+		}
+		if id, ok := strings.CutPrefix(m.Data, "taken="); ok && cmd == "TAKE" && id != "" {
+			return append(notice("TAKE: "+m.Data), world.ItemTaken{ID: id})
+		}
+		if id, ok := strings.CutPrefix(m.Data, "dropped="); ok && cmd == "DROP" && id != "" {
+			return append(notice("DROP: "+m.Data), world.ItemDropped{ID: id})
+		}
 		if cmd == "MOVE" {
-			if id, ok := strings.CutPrefix(m.Data, "room="); ok && id != ""{
+			if id, ok := strings.CutPrefix(m.Data, "room="); ok && id != "" {
 				return append(notice("MOVE: "+m.Data), world.RoomChanged{ID: id})
 			}
 		}
@@ -45,15 +58,15 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		}
 		label := strings.ToLower(string(m.Type))
 		if m.Name == "CHAT" {
-			from , text, _ := strings.Cut(m.Args, " ")
+			from, text, _ := strings.Cut(m.Args, " ")
 			return []world.Event{world.Chat{Scope: scopeOf(m.Type), From: from, Text: text}}
 		}
-		if m.Name == "POS"{
+		if m.Name == "POS" {
 			return translatePos(m.Args)
 		}
 		evs := notice(fmt.Sprintf("[%s] %s %s", label, m.Name, m.Args))
 		if m.Name == "PRESENCE" {
-			action, who,_ := strings.Cut(m.Args, " ")
+			action, who, _ := strings.Cut(m.Args, " ")
 			switch action {
 			case "ENTER":
 				evs = append(evs, world.PlayerEntered{ID: who})
@@ -97,4 +110,11 @@ func translatePos(args string) []world.Event {
 		return nil
 	}
 	return []world.Event{world.EntityMoved{ID: f[0], X: x, Y: y}}
+}
+
+func inventoryText(items []string) string {
+	if len(items) == 0 {
+		return "empty"
+	}
+	return strings.Join(items, ", ")
 }

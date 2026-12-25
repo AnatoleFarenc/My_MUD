@@ -21,7 +21,7 @@ const (
 func (m model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tick()}
 	if m.link != nil {
-		cmds = append(cmds, waitEvent(m.link.Events()), lookCmd(m.link))
+		cmds = append(cmds, waitEvent(m.link.Events()), lookCmd(m.link), askCmd(m.link, "INVENTORY"))
 	}
 	return tea.Batch(cmds...)
 }
@@ -67,12 +67,14 @@ func (m model) View() string {
 	return m.viewLayout()
 }
 
-func lookCmd(link Link) tea.Cmd {
+func askCmd(link Link, name string) tea.Cmd {
 	return func() tea.Msg {
-		link.Send(world.Request{Name: "LOOK"})
+		link.Send(world.Request{Name: name})
 		return nil
 	}
 }
+
+func lookCmd(link Link) tea.Cmd { return askCmd(link, "LOOK") }
 
 func openLink(addr, name string) (Link, error) {
 	if addr == "" {
@@ -118,5 +120,5 @@ func Start() {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
-	
+
 }

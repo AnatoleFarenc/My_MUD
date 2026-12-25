@@ -329,3 +329,32 @@ func TestApplyRoomChangedForgetsTheOldRoom(t *testing.T) {
 		t.Fatal("the scene changed: the frame cache must be invalidated")
 	}
 }
+
+func TestApplyInventoryEvents(t *testing.T) {
+	s := NewState(nil)
+	s.Room = Room{Items: []string{"item.herbs", "item.key"}}
+	s.Apply(ItemSpawned{ID: "item.herbs", Kind: "herbs", X: 2, Y: 2})
+	v := s.Version
+
+	s.Apply(ItemTaken{ID: "item.herbs"})
+	s.Apply(ItemTaken{ID: "item.herbs"}) // twice: no duplicate
+	if !reflect.DeepEqual(s.Inventory, []string{"item.herbs"}) {
+		t.Fatalf("inventory = %v", s.Inventory)
+	}
+	if !reflect.DeepEqual(s.Room.Items, []string{"item.key"}) {
+		t.Fatalf("room items = %v", s.Room.Items)
+	}
+	if _, ok := s.Items["item.herbs"]; ok || s.Version == v {
+		t.Fatal("a taken item must leave the 3D scene and invalidate the cache")
+	}
+
+	s.Apply(ItemDropped{ID: "item.herbs"})
+	if len(s.Inventory) != 0 || !reflect.DeepEqual(s.Room.Items, []string{"item.key", "item.herbs"}) {
+		t.Fatalf("after drop: inventory=%v room=%v", s.Inventory, s.Room.Items)
+	}
+
+	s.Apply(InventoryListed{Items: []string{"item.loaf_bread"}})
+	if !reflect.DeepEqual(s.Inventory, []string{"item.loaf_bread"}) {
+		t.Fatalf("listed inventory = %v", s.Inventory)
+	}
+}

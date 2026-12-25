@@ -8,6 +8,8 @@ import (
 	"tap/src/world"
 )
 
+// menuModelT builds a model focused on the menu. Without commands it uses
+// the real command table.
 func menuModelT(link Link, cmds ...protocol.Command) model {
 	if len(cmds) == 0 {
 		cmds = protocol.Commands
@@ -63,6 +65,7 @@ func TestChoicesForReadsTheRoom(t *testing.T) {
 		Items:   []string{"item.herbs"},
 		NPCs:    []string{"npc.baker"},
 	}
+	m.world.state.Inventory = []string{"item.key"}
 	cases := []struct {
 		source protocol.Source
 		want   []string
@@ -72,7 +75,8 @@ func TestChoicesForReadsTheRoom(t *testing.T) {
 		{protocol.SourcePlayers, []string{"alice"}, true},
 		{protocol.SourceRoomItems, []string{"item.herbs"}, true},
 		{protocol.SourceNPCs, []string{"npc.baker"}, true},
-		{protocol.SourceInventory, nil, false}, // not tracked yet
+		{protocol.SourceInventory, []string{"item.key"}, true},
+		{protocol.SourceInvites, nil, false}, // not tracked yet
 		{"", nil, false},
 	}
 	for _, c := range cases {
@@ -115,8 +119,22 @@ func TestFormDoesNotOpenWithoutChoice(t *testing.T) {
 
 func TestFormKeepsFreeTextWithoutSource(t *testing.T) {
 	m := menuModelT(&fakeLink{})
-	m.openForm([]string{"DROP"}, []protocol.Arg{{Name: "item", Kind: protocol.ArgRest, Source: protocol.SourceInventory}})
+	m.openForm([]string{"GROUP", "JOIN"}, []protocol.Arg{{Name: "leader-name", Kind: protocol.ArgWord, Source: protocol.SourceInvites}})
 	if m.menu.form == nil || m.menu.form.choices() != nil {
-		t.Fatalf("inventory must stay a free text input: %+v", m.menu.form)
+		t.Fatalf("invites must stay a free text input: %+v", m.menu.form)
+	}
+}
+
+func TestDropMenuOffersInventory(t *testing.T) {
+	link := &fakeLink{}
+	m := menuModelT(link)
+	m.world.state.Inventory = []string{"item.herbs"}
+
+	m.openForm([]string{"DROP"}, []protocol.Arg{{Name: "item", Kind: protocol.ArgRest, Source: protocol.SourceInventory}})
+	m.updateForm(keyEnter)
+
+	want := []world.Request{{Name: "DROP", Args: []string{"item.herbs"}}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %v, want %v", link.sent, want)
 	}
 }

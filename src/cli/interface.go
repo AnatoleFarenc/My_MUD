@@ -37,7 +37,7 @@ type argumentForm struct {
 	command []string
 	args    []protocol.Arg
 	values  []string
-	lists    [][]string
+	lists   [][]string
 	current int
 	cursor  int
 	input   string

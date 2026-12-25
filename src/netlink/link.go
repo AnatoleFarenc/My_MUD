@@ -19,7 +19,6 @@ func wireLine(r world.Request) string {
 	}, line)
 }
 
-
 func (l *NetLink) Send(r world.Request) {
 	line := wireLine(r)
 

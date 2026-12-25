@@ -1,13 +1,13 @@
 package cli
 
 import (
-	"testing"
 	"reflect"
 	"strings"
+	"testing"
 
 	"tap/src/world"
 
-	"github.com/charmbracelet/lipgloss"	
+	"github.com/charmbracelet/lipgloss"
 )
 
 func TestRoomLines(t *testing.T) {

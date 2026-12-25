@@ -95,7 +95,7 @@ func TestTranslate(t *testing.T) {
 		{"error", protocol.ErrMsg{Code: 301, Text: "NO_EXIT"}, "MOVE", noticeErr("MOVE: error 301 NO_EXIT")},
 		{"error without command", protocol.ErrMsg{Code: 400, Text: "INVALID_COMMAND"}, "", noticeErr("error 400 INVALID_COMMAND")},
 		{"room chat", protocol.EvtMsg{Type: protocol.EventRoom, Name: "CHAT", Args: "SERVER hi"}, "",
-		    []world.Event{world.Chat{Scope: "ROOM", From: "SERVER", Text: "hi"}}},
+			[]world.Event{world.Chat{Scope: "ROOM", From: "SERVER", Text: "hi"}}},
 		{"global chat", protocol.EvtMsg{Type: protocol.EventGlobal, Name: "CHAT", Args: "alice hello all"}, "",
 			[]world.Event{world.Chat{Scope: "GLOBAL", From: "alice", Text: "hello all"}}},
 		{"presence", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "alice joined"}, "", notice("[room] PRESENCE alice joined")},

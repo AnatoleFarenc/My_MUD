@@ -1,9 +1,9 @@
 package cli
 
 import (
-	"testing"
-	"strings"
 	"reflect"
+	"strings"
+	"testing"
 
 	"tap/src/world"
 

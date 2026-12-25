@@ -50,29 +50,30 @@ type Position struct{ X, Y float64 }
 
 type Collider interface{ Walkable(x, y float64) bool }
 
-type Notice struct{ 
-	Text string 
+type Notice struct {
+	Text  string
 	Error bool
 }
 
 type Chat struct {
 	Scope string // ROOM GLOBAL GROUP
-	From string
-	Text string
+	From  string
+	Text  string
 }
 
 func (Notice) isEvent() {}
-func (Chat) isEvent() {}
+func (Chat) isEvent()   {}
 
 type State struct {
-	Self    Position
-	Angle   float64
-	Others  map[string]Position
-	Items   map[string]Item
-	Doors   map[string]Door
-	Version uint64
-	walls   Collider
-	Room    Room
+	Self      Position
+	Angle     float64
+	Others    map[string]Position
+	Items     map[string]Item
+	Doors     map[string]Door
+	Version   uint64
+	walls     Collider
+	Room      Room
+	Inventory []string
 }
 
 func NewState(c Collider) *State {

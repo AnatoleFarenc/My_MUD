@@ -13,7 +13,7 @@ const (
 )
 
 func (m model) nextFocus(k tea.KeyMsg) focus {
-	switch k.String(){
+	switch k.String() {
 	case " ":
 		if m.focus == focusWorld {
 			return focusMenu

@@ -5,13 +5,13 @@ import (
 )
 
 const (
-	statusW    = 26
-	channelW   = 10
-	chatInputH = 3
-	minChatW   = 30
+	statusW       = 26
+	channelW      = 10
+	chatInputH    = 3
+	minChatW      = 30
 	journalChrome = 4
-	chatChrome = 2
-	chatPad = 2
+	chatChrome    = 2
+	chatPad       = 2
 )
 
 func (m model) viewLayout() string {

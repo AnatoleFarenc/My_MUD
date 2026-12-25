@@ -7,7 +7,7 @@ import (
 )
 
 type logLine struct {
-	text string
+	text  string
 	isErr bool
 }
 
@@ -33,9 +33,9 @@ func (m model) journalView(rows, width int) string {
 	cut := lipgloss.NewStyle().MaxWidth(width)
 	errStyl := cut.Foreground(lipgloss.Color(lipglossRedColor))
 	for _, l := range lines {
-		if l.isErr{
+		if l.isErr {
 			out = append(out, errStyl.Render(l.text))
-		}else {
+		} else {
 			out = append(out, cut.Render(l.text))
 		}
 	}

@@ -1,9 +1,9 @@
 package cli
 
 import (
-	"strings"
-	"slices"
 	"maps"
+	"slices"
+	"strings"
 
 	"tap/src/protocol"
 	"tap/src/world"
@@ -60,7 +60,7 @@ func (m *model) choicesFor(arg protocol.Arg) (list []string, ok bool) {
 		return nil, false
 	}
 	room := m.world.state.Room
-	switch arg.Source{
+	switch arg.Source {
 	case protocol.SourceExits:
 		return slices.Sorted(maps.Keys(room.Exits)), true
 	case protocol.SourceNPCs:
@@ -69,6 +69,8 @@ func (m *model) choicesFor(arg protocol.Arg) (list []string, ok bool) {
 		return slices.Clone(room.Players), true
 	case protocol.SourceRoomItems:
 		return slices.Clone(room.Items), true
+	case protocol.SourceInventory:
+		return slices.Clone(m.world.state.Inventory), true
 	}
 	return nil, false
 }
