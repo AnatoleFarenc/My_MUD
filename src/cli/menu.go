@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"tap/src/protocol"
 	"tap/src/world"
@@ -11,7 +12,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-var notInMenu = map[string]bool{"MOVE": true}
+var notInMenu = map[string]bool{"MOVE": true, "CONNECT": true}
+
+const quitGrace = time.Second
 
 func comnandInMenu(commands []protocol.Command) []protocol.Command {
 	visible := make([]protocol.Command, 0, len(commands))
@@ -203,6 +206,9 @@ func (m *model) sendPath(path, values []string) {
 	args := parts[1:]
 	if len(args) == 0 {
 		args = nil
+	}
+	if parts[0] == "QUIT" {
+		m.quitDeadline = time.Now().Add(quitGrace)
 	}
 	m.send(world.Request{Name: parts[0], Args: args})
 }

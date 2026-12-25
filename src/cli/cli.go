@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 
 	"tap/src/netlink"
 	"tap/src/protocol"
@@ -34,6 +35,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		return m.handleKeys(msg)
 	case moveTickMsg:
+		if m.quitDue(time.Now()){
+			return m, tea.Quit
+		}
 		return m.onMoveTick()
 	case worldEventMsg:
 		if n, ok := msg.ev.(world.Notice); ok {
@@ -88,6 +92,10 @@ func openLink(addr, name string) (Link, error) {
 		return nil, err
 	}
 	return l, nil
+}
+
+func (m model) quitDue(now time.Time) bool {
+	return !m.quitDeadline.IsZero() && now.After(m.quitDeadline)
 }
 
 func Start() {

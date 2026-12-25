@@ -4,6 +4,7 @@ import (
 	"tap/src/protocol"
 	"tap/src/view"
 	"tap/src/world"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -73,6 +74,7 @@ type model struct {
 	link    Link
 	width   int
 	height  int
+	quitDeadline time.Time
 }
 
 var (

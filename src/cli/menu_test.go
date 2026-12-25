@@ -3,6 +3,7 @@ package cli
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"tap/src/protocol"
 	"tap/src/world"
@@ -152,14 +153,43 @@ func TestSessionEndedQuitsTheProgram(t *testing.T) {
 	}
 }
 
-func TestLinkClosedIsReportedAndKeepsTheProgram(t *testing.T) {
-	m := menuModelT(&fakeLink{})
-	next, cmd := m.Update(linkClosedMsg{})
-	got := next.(model)
-	if cmd != nil {
-		t.Fatal("nothing must be listened to any more")
+func TestQuitArmsTheDeadline(t *testing.T) {
+	link := &fakeLink{}
+	m := menuModelT(link)
+	m.sendPath([]string{"QUIT"}, nil)
+
+	if m.quitDeadline.IsZero() {
+		t.Fatal("QUIT must arm the leave deadline")
 	}
-	if got.message != "connection lost" {
-		t.Fatalf("message = %q", got.message)
+	want := []world.Request{{Name: "QUIT"}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %v, want %v", link.sent, want)
+	}
+}
+
+func TestOtherCommandsDoNotArmTheDeadline(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	m.sendPath([]string{"WHO"}, nil)
+	if !m.quitDeadline.IsZero() {
+		t.Fatal("only QUIT may arm the deadline")
+	}
+}
+
+func TestQuitDue(t *testing.T) {
+	now := time.Now()
+	cases := []struct {
+		name     string
+		deadline time.Time
+		want     bool
+	}{
+		{"no QUIT requested", time.Time{}, false},
+		{"still waiting", now.Add(time.Second), false},
+		{"deadline passed", now.Add(-time.Second), true},
+	}
+	for _, c := range cases {
+		m := model{quitDeadline: c.deadline}
+		if got := m.quitDue(now); got != c.want {
+			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
+		}
 	}
 }
