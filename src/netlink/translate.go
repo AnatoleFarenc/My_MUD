@@ -18,6 +18,9 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if cmd == "CHAT" && m.Data == "" {
 			return nil
 		}
+		if cmd == "QUIT" {
+			return append(notice("QUIT: "+m.Data), world.SessionEnded{})
+		}
 		if cmd == "INVENTORY" {
 			items, ok := parseInventory(m.Data)
 			if !ok {

@@ -43,6 +43,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if c, ok := msg.ev.(world.Chat); ok {
 			m.addChat(c)
 		}
+		if _, ok := msg.ev.(world.SessionEnded); ok {
+			return m, tea.Quit
+		}
 		if m.world.state != nil {
 			m.world.state.Apply(msg.ev)
 		}

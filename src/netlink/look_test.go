@@ -81,3 +81,11 @@ func TestTranslateInventoryEvents(t *testing.T) {
 		}
 	}
 }
+
+func TestTranslateQuit(t *testing.T) {
+	got := translate(protocol.OKMsg{Data: "bye"}, "QUIT")
+	want := []world.Event{world.Notice{Text: "QUIT: bye"}, world.SessionEnded{}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}

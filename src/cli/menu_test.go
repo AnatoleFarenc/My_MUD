@@ -6,6 +6,8 @@ import (
 
 	"tap/src/protocol"
 	"tap/src/world"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 // menuModelT builds a model focused on the menu. Without commands it uses
@@ -136,5 +138,28 @@ func TestDropMenuOffersInventory(t *testing.T) {
 	want := []world.Request{{Name: "DROP", Args: []string{"item.herbs"}}}
 	if !reflect.DeepEqual(link.sent, want) {
 		t.Fatalf("sent %v, want %v", link.sent, want)
+	}
+}
+
+func TestSessionEndedQuitsTheProgram(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	_, cmd := m.Update(worldEventMsg{ev: world.SessionEnded{}})
+	if cmd == nil {
+		t.Fatal("a quit command was expected")
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("the command must produce tea.QuitMsg")
+	}
+}
+
+func TestLinkClosedIsReportedAndKeepsTheProgram(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	next, cmd := m.Update(linkClosedMsg{})
+	got := next.(model)
+	if cmd != nil {
+		t.Fatal("nothing must be listened to any more")
+	}
+	if got.message != "connection lost" {
+		t.Fatalf("message = %q", got.message)
 	}
 }
