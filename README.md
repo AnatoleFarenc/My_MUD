@@ -172,3 +172,73 @@ writer goroutine takes them on a 200 ms ticker.
 
 The server should treat `WALK` as its own flood category and drop the excess
 silently (no `ERR 429`, since `WALK` never gets a reply).
+## Testing tools
+
+### Scripted fake server (`tools/fakeserver`)
+
+A small TAP server written in Go (standard library only) for testing a client
+by hand. It answers every command with a fixed, predictable reply, so a client
+can be started and used without typing the server side in a terminal, and
+without needing the real server to be complete.
+
+```
+go run ./tools/fakeserver                 # listens on :4242
+go run ./tools/fakeserver -addr :4343     # another port
+go run ./tools/fakeserver -echo=false     # do not echo our own CHAT back
+```
+
+Then start the CLI with `-addr localhost:4242 -name bob`.
+
+Every line in and out is logged on the server terminal (`<-` received, `->`
+sent), which makes it a convenient trace for test reports.
+
+#### What it answers
+
+| Command | Reply |
+|---|---|
+| `CONNECT <name>` | `OK connected`, then `EVT STATS players=<n>` to everyone |
+| `LOOK` | the room as JSON (see the RFC example) |
+| `MOVE <dir>` | `OK room=<id>`, or `ERR 301 NO_EXIT` |
+| `TAKE <item>` / `DROP <item>` | `OK taken=<id>` / `OK dropped=<id>`, or `ERR 404 ...`; the item really moves between the room and the inventory. An item is found by its id (`item.herbs`) or its short name (`Herbs`), case ignored |
+| `INVENTORY` | `OK [...]` (a JSON array of ids) |
+| `STATUS` | `OK {"hp": 80, "max_hp": 100, "status": "healthy"}` |
+| `WHO` | `OK players=<n>` (number of open connections) |
+| `TALK <npc>` | `OK Welcome to my bakery!`, or `ERR 404 NPC_NOT_FOUND` |
+| `CHAT <scope> <text>` | `OK`, then (unless `-echo=false`) `EVT <SCOPE> CHAT <name> <text>` back to the sender |
+| `WALK <x> <y>` | no reply, as in the contract |
+| `QUIT` | `OK bye`, then the connection is closed |
+| anything else | `ERR 400 INVALID_COMMAND` |
+
+The world has two rooms: `loc.bakery` (exit `south`; player `alice`; items
+`item.herbs` and `item.loaf_bread`; NPC `npc.baker`) and `loc.square` (exit
+`north`; item `item.coin`). Each connection gets its own copy, so a `TAKE` in
+one client never changes what another client sees.
+
+#### Pushing events by hand
+
+Each line typed on the fake server's standard input is sent as is to every
+connected client. This is how server-side events are tested:
+
+```
+EVT ROOM PRESENCE ENTER bob
+EVT ROOM PRESENCE LEAVE bob
+EVT ROOM POS bob 3.5 2.0
+EVT STATS players=5
+EVT GLOBAL CHAT alice hello everyone
+```
+
+A line that is not valid TAP can be typed too: the client must display it as
+`? <line>` in its journal instead of ignoring it.
+
+#### Limits
+
+- It is **not** a model of the real server: no `NAME_IN_USE` check, no
+  validation of `WALK`, no groups, no combat or quests (`GROUP`, `ATTACK`,
+  `QUEST`, `QUESTS` get `ERR 400 INVALID_COMMAND`).
+- `LOOK` always lists `alice` as the only other player, whatever the real
+  connections are.
+- The echo of `CHAT` to its sender is an assumption (the RFC says the message
+  is broadcast to the scope, without saying whether the sender is included).
+  Check it against the real server before relying on it.
+- Measurements for the report (latency, load, flooding) must be made against
+  the real server, not against this one.
