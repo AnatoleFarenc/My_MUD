@@ -16,7 +16,6 @@ var moveKeys = map[string]world.Action{
 	"a": world.Walk{Quarter: 3}, "left": world.Walk{Quarter: 3},
 	"q": world.Turn{Clockwise: false},
 	"e": world.Turn{Clockwise: true},
-	"f": world.Interact{},
 }
 
 const turnCooldown = 1
@@ -52,17 +51,6 @@ func (m model) onMoveTick() (tea.Model, tea.Cmd) {
 		m.world.turnWait--
 	}
 	if a := m.world.pending; a != nil {
-		if _, isInteract := a.(world.Interact); isInteract {
-			if t, ok := m.world.state.NearestTarget(); ok && t.Kind == world.TargetDoor {
-				m.confirm = &confirmModel{
-					prompt: "Go through the " + t.Exit + " door? (y/n)",
-					req:    world.Request{Name: "MOVE", Args: []string{t.Exit}},
-				}
-				m.message = m.confirm.prompt
-				m.world.pending = nil
-				return m, tea.Batch(cmds...)
-			}
-		}
 		_, isTurn := a.(world.Turn)
 		if !isTurn || m.world.turnWait == 0 {
 			for _, req := range m.world.state.Do(a) {
@@ -77,6 +65,10 @@ func (m model) onMoveTick() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 func (m *model) send(r world.Request) tea.Cmd {
+	if r.Name == interactCommand {
+		m.interact()
+		return nil
+	}
 	if r.Name == "QUIT" {
 		m.quitDeadline = time.Now().Add(quitGrace)
 	}
@@ -129,14 +121,32 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) handleConfirm(key tea.KeyMsg) (tea.Model, tea.Cmd) {
+	c := m.confirm
 	switch key.String() {
-	case "y", "enter":
-		req := m.confirm.req
-		m.confirm = nil
-		return m, m.send(req)
+	case "up", "k":
+		c.cursor = 0
+	case "down", "j":
+		c.cursor = 1
+	case "y":
+		return m, m.acceptConfirm()
+	case "enter":
+		if c.cursor == 0 {
+			return m, m.acceptConfirm()
+		}
+		m.cancelConfirm()
 	case "n", "esc":
-		m.confirm = nil
-		m.message = "cancelled"
+		m.cancelConfirm()
 	}
 	return m, nil
+}
+
+func (m *model) acceptConfirm() tea.Cmd {
+	req := m.confirm.req
+	m.confirm = nil
+	return m.send(req)
+}
+
+func (m *model) cancelConfirm() {
+	m.confirm = nil
+	m.message = "cancelled"
 }

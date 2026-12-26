@@ -43,18 +43,16 @@ func press(t *testing.T, m model, s string) model {
 }
 func (f *fakeLink) Close() error { return nil }
 
-func TestDoorAsksConfirmation(t *testing.T) {
+func TestInteractAsksBeforeGoingThroughADoor(t *testing.T) {
 	state := world.NewState(nil)
 	state.Apply(world.SelfMoved{X: 2.5, Y: 2.5})
 	state.Apply(world.DoorSpawned{ID: "d", Exit: "northeast", X: 2.5, Y: 3.1})
 	link := &fakeLink{}
 	m := model{world: worldModel{state: state}, link: link}
 
-	m = press(t, m, "f")
-	next, _ := m.onMoveTick()
-	m = next.(model)
+	m.interact()
 	if m.confirm == nil || len(link.sent) != 0 {
-		t.Fatal("f near a door must ask first and send nothing")
+		t.Fatal("interact near a door must ask first and send nothing")
 	}
 
 	m = press(t, m, "n")
@@ -62,12 +60,48 @@ func TestDoorAsksConfirmation(t *testing.T) {
 		t.Fatal("n must cancel without sending")
 	}
 
-	m = press(t, m, "f")
-	next, _ = m.onMoveTick()
-	m = next.(model)
+	m.interact()
 	m = press(t, m, "y")
 	if len(link.sent) != 1 || link.sent[0].Name != "MOVE" || link.sent[0].Args[0] != "northeast" {
 		t.Fatalf("sent %+v, want MOVE northeast", link.sent)
+	}
+}
+
+func TestInteractTakesTheNearestItem(t *testing.T) {
+	state := world.NewState(nil)
+	state.Apply(world.SelfMoved{X: 2.5, Y: 2.5})
+	state.Apply(world.ItemSpawned{ID: "key1", Kind: "key", X: 2.5, Y: 3.0})
+	link := &fakeLink{}
+	m := model{world: worldModel{state: state}, link: link}
+
+	m.interact()
+	want := []world.Request{{Name: "TAKE", Args: []string{"key1"}}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %+v, want %+v", link.sent, want)
+	}
+}
+
+func TestInteractWithNothingNearby(t *testing.T) {
+	state := world.NewState(nil)
+	link := &fakeLink{}
+	m := model{world: worldModel{state: state}, link: link}
+
+	m.interact()
+	if m.confirm != nil || len(link.sent) != 0 {
+		t.Fatal("nothing near: nothing to ask, nothing to send")
+	}
+	if !strings.Contains(m.message, "nothing within reach") {
+		t.Fatalf("message = %q", m.message)
+	}
+}
+
+func TestInteractIsNeverSentToTheServer(t *testing.T) {
+	link := &fakeLink{}
+	m := model{world: worldModel{state: world.NewState(nil)}, link: link}
+
+	m.send(world.Request{Name: interactCommand})
+	if len(link.sent) != 0 {
+		t.Fatalf("INTERACT reached the server: %+v", link.sent)
 	}
 }
 
@@ -127,5 +161,41 @@ func TestStatusRefreshWithoutLink(t *testing.T) {
 	m.world.state.Condition = combatCondition
 	if m.statusRefresh() != nil {
 		t.Fatal("no link: nothing to refresh")
+	}
+}
+
+func TestConfirmMenuKeys(t *testing.T) {
+	link := &fakeLink{}
+	m := model{world: worldModel{state: world.NewState(nil)}, link: link}
+	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	open := func() {
+		m.confirm = &confirmModel{title: "Go south?", req: world.Request{Name: "MOVE", Args: []string{"south"}}}
+	}
+
+	// Down then Enter chooses No: nothing is sent.
+	open()
+	m = press(t, m, "down")
+	next, _ := m.handleKeys(enter)
+	m = next.(model)
+	if m.confirm != nil || len(link.sent) != 0 {
+		t.Fatalf("No must cancel without sending, sent %+v", link.sent)
+	}
+
+	// Enter on the default line (Yes) sends the request.
+	open()
+	next, _ = m.handleKeys(enter)
+	m = next.(model)
+	want := []world.Request{{Name: "MOVE", Args: []string{"south"}}}
+	if m.confirm != nil || !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("Yes must send %+v, sent %+v", want, link.sent)
+	}
+}
+
+func TestRenderConfirmShowsBothChoices(t *testing.T) {
+	out := renderConfirm(&confirmModel{title: "Go south?"})
+	for _, want := range []string{"Go south?", "Yes", "No"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("%q missing in %q", want, out)
+		}
 	}
 }

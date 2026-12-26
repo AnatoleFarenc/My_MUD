@@ -28,6 +28,15 @@ func waitEvent(ch <-chan world.Event) tea.Cmd {
 	}
 }
 
+type confirmModel struct {
+	title  string
+	prompt string
+	req    world.Request
+	cursor int
+}
+
+var confirmChoices = [...]string{"Yes", "No"}
+
 type menuLevel struct {
 	items  []protocol.Command
 	cursor int
@@ -115,11 +124,9 @@ func (m model) viewMenu() []string {
 	if formOpen {
 		panels = append(panels, renderForm(m.menu.form, focused))
 	}
+	if m.confirm != nil {
+		panels = append(panels, renderConfirm(m.confirm))
+	}
 	startVisible := max(0, len(panels)-maxVisibleMenu)
 	return panels[startVisible:]
-}
-
-type confirmModel struct {
-	prompt string
-	req    world.Request
 }

@@ -17,7 +17,7 @@ var notInMenu = map[string]bool{"MOVE": true, "CONNECT": true, "CHAT": true}
 const quitGrace = time.Second
 
 func comnandInMenu(commands []protocol.Command) []protocol.Command {
-	visible := make([]protocol.Command, 0, len(commands))
+	visible := slices.Clone(localCommands)
 
 	for _, command := range commands {
 		if notInMenu[command.Name] {

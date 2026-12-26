@@ -65,3 +65,15 @@ func renderForm(form *argumentForm, active bool) string {
 
 	return box(arg.Name, strings.Join(lines, "\n"), panelW, panelH, active)
 }
+
+func renderConfirm(c *confirmModel) string {
+	rows := make([]string, 0, len(confirmChoices))
+	for i, label := range confirmChoices {
+		if i == c.cursor {
+			rows = append(rows, selected.Render("> "+label))
+		} else {
+			rows = append(rows, "  "+label)
+		}
+	}
+	return box(c.title, strings.Join(rows, "\n"), panelW, panelH, true)
+}
