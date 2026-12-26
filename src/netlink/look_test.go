@@ -207,3 +207,16 @@ func TestPendingName(t *testing.T) {
 		}
 	}
 }
+
+func TestTranslateUse(t *testing.T) {
+	got := translate(protocol.OKMsg{Data: "used=item.health_potion"}, "USE")
+	want := []world.Event{world.Notice{Text: "USE: used=item.health_potion"}, world.ItemUsed{ID: "item.health_potion"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+	// An unexpected reply falls back to the generic journal line.
+	got = translate(protocol.OKMsg{Data: "done"}, "USE")
+	if !reflect.DeepEqual(got, []world.Event{world.Notice{Text: "USE: done"}}) {
+		t.Fatalf("fallback: %#v", got)
+	}
+}

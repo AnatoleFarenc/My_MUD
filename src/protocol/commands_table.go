@@ -130,4 +130,9 @@ var Commands = []Command{
 		Name: "QUIT",
 		Help: "Close the connection",
 	},
+	{
+		Name: "USE",
+		Help: "Use an item of your inventory (extension of the RFC)",
+		Args: []Arg{{Name: "item", Kind: ArgRest, Source: SourceInventory}},
+	},
 }

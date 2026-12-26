@@ -46,7 +46,7 @@ func newRooms(ghost string) map[string]*room {
 			ID: "loc.bakery", Name: "Village Bakery",
 			Description: "A warm bakery filled with the scent of fresh bread.",
 			Exits:       map[string]string{"south": "loc.square"},
-			Items:       []string{"item.herbs", "item.loaf_bread"},
+			Items:       []string{"item.herbs", "item.loaf_bread", "item.health_potion"},
 			NPCs:        []string{"npc.baker"},
 		},
 		"loc.square": {
@@ -217,6 +217,8 @@ func (c *client) handle(line string) (quit bool) {
 		c.send("OK dropped=" + id)
 	case "INVENTORY":
 		c.send(jsonLine(nonNil(c.inventory)))
+	case "USE":
+		c.use(args)
 	case "WHO":
 		c.send(fmt.Sprintf("OK players=%d", c.srv.count()))
 	case "STATUS":

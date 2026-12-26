@@ -37,10 +37,7 @@ func (m model) statusRefresh() tea.Cmd {
 		return nil
 	}
 	link := m.link
-	return func() tea.Msg {
-		link.Send(world.Request{Name: "STATUS", Silent: true})
-		return nil
-	}
+	return askQuiet(link, "STATUS")
 }
 
 func (m model) Init() tea.Cmd {
@@ -90,6 +87,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if _, ok := msg.ev.(world.RoomChanged); ok {
 			cmds = append(cmds, lookCmd(m.link))
 		}
+		if _, ok := msg.ev.(world.ItemUsed); ok {
+			cmds = append(cmds, askQuiet(m.link, "INVENTORY"), askQuiet(m.link, "STATUS"))
+		}
 		return m, tea.Batch(cmds...)
 	case statusTickMsg:
 		return m, tea.Batch(statusTick(), m.statusRefresh())
@@ -109,6 +109,13 @@ func (m model) View() string {
 func askCmd(link Link, name string) tea.Cmd {
 	return func() tea.Msg {
 		link.Send(world.Request{Name: name})
+		return nil
+	}
+}
+
+func askQuiet(link Link, name string) tea.Cmd {
+	return func() tea.Msg {
+		link.Send(world.Request{Name: name, Silent: true})
 		return nil
 	}
 }

@@ -64,6 +64,9 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if id, ok := strings.CutPrefix(m.Data, "dropped="); ok && cmd == "DROP" && id != "" {
 			return append(notice("DROP: "+m.Data), world.ItemDropped{ID: id})
 		}
+		if id, ok := strings.CutPrefix(m.Data, "used="); ok && cmd == "USE" && id != "" {
+			return append(notice("USE: "+m.Data), world.ItemUsed{ID: id})
+		}
 		if cmd == "MOVE" {
 			if id, ok := strings.CutPrefix(m.Data, "room="); ok && id != "" {
 				return append(notice("MOVE: "+m.Data), world.RoomChanged{ID: id})

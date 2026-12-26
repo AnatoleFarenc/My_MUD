@@ -200,6 +200,7 @@ sent), which makes it a convenient trace for test reports.
 | `LOOK` | the room as JSON (see the RFC example) |
 | `MOVE <dir>` | `OK room=<id>`, or `ERR 301 NO_EXIT` |
 | `TAKE <item>` / `DROP <item>` | `OK taken=<id>` / `OK dropped=<id>`, or `ERR 404 ...`; the item really moves between the room and the inventory. An item is found by its id (`item.herbs`) or its short name (`Herbs`), case ignored |
+| `USE <item>` | extension of the RFC: only `item.health_potion` can be used (+30 hp, consumed): `OK used=<id>`; `ERR 404 ITEM_NOT_IN_INVENTORY`, `ERR 407 ITEM_NOT_USABLE` (placeholder code) |
 | `INVENTORY` | `OK [...]` (a JSON array of ids) |
 | `STATUS` | `OK {"hp": <hp>, "max_hp": 100, "status": "healthy"}` (`combat` for 6 seconds after a blow, then `healthy`) |
 | `WHO` | `OK players=<n>` (number of open connections) |
@@ -212,7 +213,7 @@ sent), which makes it a convenient trace for test reports.
 | `GROUP JOIN <leader>` | `OK group=<id>`, then one `EVT GROUP JOIN <member>` per member already there and one for ourselves (an assumption, see below); `ERR 402`, or `ERR 404 GROUP_NOT_FOUND` (fake only). The members get `EVT GROUP JOIN <name>` |
 | `GROUP LEAVE` | `OK`, the others get `EVT GROUP LEAVE <name>`; `ERR 401 NOT_IN_GROUP` |
 | `CHAT GROUP <text>` | `OK`, the members get `EVT GROUP CHAT <name> <text>` (the sender too unless `-echo=false`); `ERR 401 NOT_IN_GROUP` |
-| `CHAT <scope> <text>` | for `ROOM` and `GLOBAL`: `OK`, then (unless `-echo=false`) `EVT <SCOPE> CHAT <name> <text>` back to the sender |
+| `CHAT ROOM <text>` / `CHAT GLOBAL <text>` | `OK`, then `EVT <SCOPE> CHAT <name> <text>` to the players of the same room (`ROOM`) or to everybody (`GLOBAL`), the sender included unless `-echo=false` |
 | `WALK <x> <y>` | no reply, as in the contract |
 | `QUIT` | `OK bye`, then the connection is closed |
 | anything else | `ERR 400 INVALID_COMMAND` |
@@ -254,8 +255,10 @@ the change when they ask for `STATUS`, because the RFC has no event for damage.
 - It is **not** a model of the real server: no `NAME_IN_USE` check, no
   validation of `WALK`, and combat and
   quests are a minimal script (one goblin, one quest).
-- `LOOK` always lists `alice` as the only other player, whatever the real
-  connections are.
+- `LOOK` lists the other connected players who are in the same room, plus a fake
+  player named `ghost` standing in the bakery (`-ghost <name>` renames it, `-ghost ""`
+  removes it). Players entering, leaving or changing room are announced with
+  `EVT ROOM PRESENCE ENTER|LEAVE <name>`.
 - The member list sent when joining a group (one `EVT GROUP JOIN` per member, plus
   one for ourselves) is an assumption: the RFC does not say how a newcomer learns
   who is already in the group.
