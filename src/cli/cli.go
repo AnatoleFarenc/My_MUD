@@ -15,12 +15,36 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+const defaultConfig string = "assets/view/config/config_donjon.json"
+
 const (
-	defaultConfig string = "assets/view/config/config_donjon.json"
+	statusEvery     = 2 * time.Second
+	combatCondition = "combat"
 )
 
+type statusTickMsg struct{}
+
+func statusTick() tea.Cmd {
+	return tea.Tick(statusEvery, func(time.Time) tea.Msg { return statusTickMsg{} })
+}
+
+func (m model) inCombat() bool {
+	return m.world.state != nil && m.world.state.Condition == combatCondition
+}
+
+func (m model) statusRefresh() tea.Cmd {
+	if m.link == nil || !m.inCombat() {
+		return nil
+	}
+	link := m.link
+	return func() tea.Msg {
+		link.Send(world.Request{Name: "STATUS", Silent: true})
+		return nil
+	}
+}
+
 func (m model) Init() tea.Cmd {
-	cmds := []tea.Cmd{tick()}
+	cmds := []tea.Cmd{tick(), statusTick()}
 	if m.link != nil {
 		cmds = append(cmds,
 			waitEvent(m.link.Events()),
@@ -67,6 +91,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, lookCmd(m.link))
 		}
 		return m, tea.Batch(cmds...)
+	case statusTickMsg:
+		return m, tea.Batch(statusTick(), m.statusRefresh())
 	}
 	return m, nil
 }

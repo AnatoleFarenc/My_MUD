@@ -118,3 +118,40 @@ func TestUnparsedServerLineIsShown(t *testing.T) {
 		}
 	}
 }
+
+func TestTranslateNPCReplies(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  protocol.Message
+		cmd  string
+		want []world.Event
+	}{
+		{"attack", protocol.OKMsg{Data: `{"attacker_hp": 80, "target_hp": 15, "damage": 10, "status": "combat"}`}, "ATTACK",
+			[]world.Event{world.Notice{Text: "ATTACK: damage 10, you 80 hp, target 15 hp, combat"}, world.HPChanged{HP: 80, Condition: "combat"}}},
+		{"attack without our hp changes nothing", protocol.OKMsg{Data: `{"damage": 3}`}, "ATTACK",
+			[]world.Event{world.Notice{Text: "ATTACK: damage 3"}}},
+		{"attack with zero hp is kept", protocol.OKMsg{Data: `{"attacker_hp": 0}`}, "ATTACK",
+			[]world.Event{world.Notice{Text: "ATTACK: you 0 hp"}, world.HPChanged{HP: 0}}},
+		{"attack empty object is shown as it came", protocol.OKMsg{Data: `{}`}, "ATTACK",
+			[]world.Event{world.Notice{Text: "ATTACK: {}"}}},
+		{"attack not json is shown as it came", protocol.OKMsg{Data: `You hit the goblin`}, "ATTACK",
+			[]world.Event{world.Notice{Text: "ATTACK: You hit the goblin"}}},
+		{"quest", protocol.OKMsg{Data: `{"quest_id": "fetch_herbs", "description": "Bring me 3 healing herbs", "reward": "gold_coin", "status": "available"}`}, "QUEST",
+			[]world.Event{world.Notice{Text: "QUEST fetch_herbs [available]: Bring me 3 healing herbs (reward: gold_coin)"}}},
+		{"quest with few fields", protocol.OKMsg{Data: `{"quest_id": "q1"}`}, "QUEST",
+			[]world.Event{world.Notice{Text: "QUEST q1"}}},
+		{"quest not json", protocol.OKMsg{Data: `Go fetch me herbs`}, "QUEST",
+			[]world.Event{world.Notice{Text: "QUEST: Go fetch me herbs"}}},
+		{"quests", protocol.OKMsg{Data: `[{"quest_id": "fetch_herbs", "status": "active", "progress": "1/3"}, {"quest_id": "defeat_goblin", "status": "completed"}]`}, "QUESTS",
+			[]world.Event{world.Notice{Text: "QUESTS fetch_herbs [active] 1/3"}, world.Notice{Text: "QUESTS defeat_goblin [completed]"}}},
+		{"no quests", protocol.OKMsg{Data: `[]`}, "QUESTS",
+			[]world.Event{world.Notice{Text: "QUESTS: none"}}},
+		{"quests not a list", protocol.OKMsg{Data: `none yet`}, "QUESTS",
+			[]world.Event{world.Notice{Text: "QUESTS: none yet"}}},
+	}
+	for _, c := range cases {
+		if got := translate(c.msg, c.cmd); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s:\n got %#v\nwant %#v", c.name, got, c.want)
+		}
+	}
+}

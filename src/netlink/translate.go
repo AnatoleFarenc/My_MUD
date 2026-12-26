@@ -28,6 +28,21 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if n, ok := parseOnline(m.Data); ok && cmd == "WHO" {
 			return append(notice("WHO: "+m.Data), world.OnlineCounted{N: n})
 		}
+		switch cmd {
+		case "ATTACK":
+			if evs, ok := translateCombat(m.Data); ok {
+				return evs
+			}
+		case "QUEST":
+			if evs, ok := translateQuest(m.Data); ok {
+				return evs
+			}
+		case "QUESTS":
+			if evs, ok := translateQuests(m.Data); ok {
+				return evs
+
+			}
+		}
 		if cmd == "QUIT" {
 			return append(notice("QUIT: "+m.Data), world.SessionEnded{})
 		}

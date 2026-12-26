@@ -144,6 +144,11 @@ func (s *State) Apply(e Event) {
 		s.Room = e.Room
 	case VitalsUpdated:
 		s.HP, s.MaxHP, s.Condition = e.HP, e.MaxHP, e.Condition
+	case HPChanged:
+		s.HP = max(e.HP, 0)
+		if e.Condition != "" {
+			s.Condition = e.Condition
+		}
 	case OnlineCounted:
 		s.Online = e.N
 	}

@@ -2,6 +2,7 @@ package netlink
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"tap/src/protocol"
@@ -53,7 +54,12 @@ func (l *NetLink) readLoop() {
 		case protocol.OKMsg, protocol.ErrMsg:
 			cmd = l.popPending()
 		}
-		for _, ev := range translate(msg, cmd) {
+		cmd, quiet := strings.CutPrefix(cmd, quietMark)
+		evs := translate(msg, cmd)
+		if quiet {
+			evs = withoutNotices(evs)
+		}
+		for _, ev := range evs {
 			ev = l.asSelf(ev)
 			l.emit(ev)
 		}
@@ -72,4 +78,14 @@ func (l *NetLink) asSelf(ev world.Event) world.Event {
 		return world.SelfMoved{X: m.X, Y: m.Y}
 	}
 	return ev
+}
+
+func withoutNotices(evs []world.Event) []world.Event {
+	var out []world.Event
+	for _, ev := range evs {
+		if _, isNotice := ev.(world.Notice); !isNotice {
+			out = append(out, ev)
+		}
+	}
+	return out
 }

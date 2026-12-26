@@ -9,6 +9,10 @@
 //	EVT ROOM POS bob 3.5 2.0
 //	EVT STATS players=5
 //
+// Lines starting with "!" are commands for the fake server itself: "!hurt 30"
+// takes 30 hit points from every client, "!heal 30" gives them back. Nothing is
+// sent to the clients, they see it with STATUS.
+//
 // Usage: go run ./tools/fakeserver [-addr :4242] [-echo=false]
 package main
 
@@ -20,8 +24,11 @@ import (
 	"log"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 )
 
 type room struct {
@@ -47,6 +54,7 @@ func newRooms() map[string]*room {
 			Description: "A sunny square with a fountain in the middle.",
 			Exits:       map[string]string{"north": "loc.bakery"},
 			Items:       []string{"item.coin"},
+			NPCs:        []string{"npc.goblin"},
 		},
 	}
 }
@@ -74,6 +82,10 @@ type client struct {
 	room      string
 	rooms     map[string]*room
 	inventory []string
+	hp        atomic.Int32   // our health, 80 at the start (also changed by !hurt)
+	fightEnds atomic.Int64   // unix nanoseconds: "combat" lasts until then
+	targetHP  map[string]int // health of the hostile NPCs we fought
+	quests    []string       // ids of the quests we asked for
 }
 
 type server struct {
@@ -196,7 +208,13 @@ func (c *client) handle(line string) (quit bool) {
 	case "WHO":
 		c.send(fmt.Sprintf("OK players=%d", c.srv.count()))
 	case "STATUS":
-		c.send(`OK {"hp": 80, "max_hp": 100, "status": "healthy"}`)
+		c.send(fmt.Sprintf(`OK {"hp": %d, "max_hp": 100, "status": %q}`, c.hp.Load(), c.condition()))
+	case "ATTACK":
+		c.attack(r, args)
+	case "QUEST":
+		c.quest(r, args)
+	case "QUESTS":
+		c.send(jsonLine(c.questList()))
 	case "TALK":
 		if _, ok := find(r.NPCs, args); !ok {
 			c.send("ERR 404 NPC_NOT_FOUND")
@@ -225,6 +243,116 @@ func (c *client) handle(line string) (quit bool) {
 	return false
 }
 
+const (
+	startHP    = 80
+	hitDamage  = 10 // what we deal to the goblin
+	hitBack    = 5  // what it deals to us
+	goblinHP   = 40
+	herbsQuest = "fetch_herbs"
+)
+
+// combatLasts is how long the status stays "combat" after a blow.
+const combatLasts = 6 * time.Second
+
+// startFight keeps the status at "combat" for a few seconds.
+func (c *client) startFight() {
+	c.fightEnds.Store(time.Now().Add(combatLasts).UnixNano())
+}
+
+// condition is the "status" of the STATUS reply: "combat" for a few seconds
+// after a blow, "healthy" otherwise.
+func (c *client) condition() string {
+	if time.Now().UnixNano() < c.fightEnds.Load() {
+		return "combat"
+	}
+	return "healthy"
+}
+
+// attack is a tiny fight: only npc.goblin is hostile. Each blow costs it 10 hp
+// and us 5; at 0 hp the goblin leaves the room.
+func (c *client) attack(r *room, query string) {
+	id, ok := find(r.NPCs, query)
+	if !ok {
+		c.send("ERR 404 NPC_NOT_FOUND")
+		return
+	}
+	if id != "npc.goblin" {
+		c.send("ERR 405 NPC_NOT_HOSTILE")
+		return
+	}
+	if _, fought := c.targetHP[id]; !fought {
+		c.targetHP[id] = goblinHP
+	}
+	c.startFight()
+	c.targetHP[id] = max(c.targetHP[id]-hitDamage, 0)
+	status := "combat"
+	if c.targetHP[id] == 0 {
+		r.NPCs = without(r.NPCs, id)
+		status = "victory"
+	} else {
+		c.hp.Store(max(c.hp.Load()-hitBack, 0))
+	}
+	c.send(jsonLine(map[string]any{
+		"attacker_hp": c.hp.Load(), "target_hp": c.targetHP[id], "damage": hitDamage, "status": status,
+	}))
+}
+
+// quest: only the baker gives one, once.
+func (c *client) quest(r *room, query string) {
+	id, ok := find(r.NPCs, query)
+	if !ok {
+		c.send("ERR 404 NPC_NOT_FOUND")
+		return
+	}
+	if id != "npc.baker" || len(c.quests) > 0 {
+		c.send("ERR 406 NO_QUEST_AVAILABLE")
+		return
+	}
+	c.quests = append(c.quests, herbsQuest)
+	c.send(jsonLine(map[string]any{
+		"quest_id": herbsQuest, "description": "Bring me 3 healing herbs",
+		"reward": "gold_coin", "status": "available",
+	}))
+}
+
+func (c *client) questList() []map[string]string {
+	list := []map[string]string{}
+	for _, id := range c.quests {
+		list = append(list, map[string]string{"quest_id": id, "status": "active", "progress": "0/3"})
+	}
+	return list
+}
+
+// admin runs a "!" line typed on the server terminal. It acts on the game
+// state of every connected client and sends nothing: the clients have to ask
+// (STATUS) to see the change, as the RFC has no event for damage.
+//
+//	!hurt <n>   take n hit points from everyone
+//	!heal <n>   give n hit points to everyone (up to 100)
+func (s *server) admin(line string) {
+	cmd, arg, _ := strings.Cut(strings.TrimPrefix(line, "!"), " ")
+	n, err := strconv.Atoi(strings.TrimSpace(arg))
+	if err != nil || n < 0 || (cmd != "hurt" && cmd != "heal") {
+		log.Printf("unknown server command %q (use !hurt <n> or !heal <n>)", line)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for c := range s.clients {
+		hp := c.hp.Load()
+		if cmd == "hurt" {
+			hp = max(hp-int32(n), 0)
+		} else {
+			hp = min(hp+int32(n), 100)
+		}
+		c.hp.Store(hp)
+		if cmd == "hurt" {
+			c.startFight()
+		}
+		log.Printf("%-8s hp is now %d", c.label(), hp)
+	}
+}
+
 func nonNil(l []string) []string {
 	if l == nil {
 		return []string{}
@@ -233,7 +361,8 @@ func nonNil(l []string) []string {
 }
 
 func (s *server) serve(conn net.Conn) {
-	c := &client{srv: s, conn: conn, room: "loc.bakery", rooms: newRooms()}
+	c := &client{srv: s, conn: conn, room: "loc.bakery", rooms: newRooms(), targetHP: map[string]int{}}
+	c.hp.Store(startHP)
 	s.mu.Lock()
 	s.clients[c] = true
 	s.mu.Unlock()
@@ -272,7 +401,11 @@ func main() {
 	go func() {
 		in := bufio.NewScanner(os.Stdin)
 		for in.Scan() {
-			if line := strings.TrimSpace(in.Text()); line != "" {
+			line := strings.TrimSpace(in.Text())
+			switch {
+			case strings.HasPrefix(line, "!"):
+				s.admin(line)
+			case line != "":
 				s.broadcast(line)
 			}
 		}

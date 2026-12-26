@@ -42,8 +42,9 @@ func (EntityMoved) isEvent() {}
 func (EntityLeft) isEvent()  {}
 
 type Request struct {
-	Name string
-	Args []string
+	Name   string
+	Args   []string
+	Silent bool
 }
 
 type Position struct{ X, Y float64 }

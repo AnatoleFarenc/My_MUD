@@ -21,13 +21,13 @@ out is logged here (`<-` received, `->` sent).
 ## What it answers
 
 `CONNECT`, `LOOK`, `MOVE`, `TAKE`, `DROP`, `INVENTORY`, `STATUS`, `WHO`, `TALK`,
-`CHAT`, `WALK` (no reply) and `QUIT`. Anything else gets
+`ATTACK`, `QUEST`, `QUESTS`, `CHAT`, `WALK` (no reply) and `QUIT`. Anything else gets
 `ERR 400 INVALID_COMMAND`. Details and replies are in the architecture README,
 section "Testing tools".
 
 World: `loc.bakery` (south to `loc.square`) with `item.herbs`,
 `item.loaf_bread`, `npc.baker` and the player `alice`; `loc.square` (north to
-`loc.bakery`) with `item.coin`. Each connection has its own copy.
+`loc.bakery`) with `item.coin` and the hostile `npc.goblin`. Each connection has its own copy.
 
 ## Push events
 
@@ -41,7 +41,20 @@ EVT STATS players=5
 EVT GLOBAL CHAT alice hello everyone
 ```
 
+## Server-side commands
+
+A line starting with `!` acts on the fake server itself and sends nothing to
+the clients (they see it with `STATUS`; the RFC has no damage event):
+
+```
+!hurt 30     take 30 hit points from every client
+!heal 30     give 30 hit points to every client (up to 100)
+```
+
+After a `!hurt` (or an `ATTACK`), `STATUS` reports `combat` for 6 seconds, then
+`healthy` again.
+
 ## Limits
 
-No `NAME_IN_USE` check, no `WALK` validation, no groups, combat or quests.
-Do not use it for latency or load figures: measure the real server instead.
+No `NAME_IN_USE` check, no `WALK` validation, no groups; combat and quests are a minimal script (one goblin, one quest).
+Do not use it for latency or load figures: measure the real server instead.     

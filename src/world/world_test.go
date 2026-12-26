@@ -358,3 +358,21 @@ func TestApplyInventoryEvents(t *testing.T) {
 		t.Fatalf("listed inventory = %v", s.Inventory)
 	}
 }
+
+func TestApplyHPChanged(t *testing.T) {
+	s := NewState(nil)
+	s.Apply(VitalsUpdated{HP: 80, MaxHP: 100, Condition: "healthy"})
+
+	s.Apply(HPChanged{HP: 55, Condition: "combat"})
+	if s.HP != 55 || s.MaxHP != 100 || s.Condition != "combat" {
+		t.Fatalf("after a hit: %+v", s)
+	}
+	s.Apply(HPChanged{HP: 40}) // condition unchanged
+	if s.HP != 40 || s.Condition != "combat" {
+		t.Fatalf("empty condition must keep the old one: %+v", s)
+	}
+	s.Apply(HPChanged{HP: -5}) // never below zero
+	if s.HP != 0 {
+		t.Fatalf("hp = %d", s.HP)
+	}
+}

@@ -96,3 +96,36 @@ func TestLookCmdSendsLook(t *testing.T) {
 		t.Fatalf("sent %v, want %v", link.sent, want)
 	}
 }
+
+func TestStatusRefreshOnlyInCombat(t *testing.T) {
+	link := &fakeLink{}
+	m := menuModelT(link)
+
+	if m.statusRefresh() != nil {
+		t.Fatal("no refresh outside a fight")
+	}
+
+	m.world.state.Condition = "healthy"
+	if m.statusRefresh() != nil {
+		t.Fatal("no refresh when healthy")
+	}
+
+	m.world.state.Condition = combatCondition
+	cmd := m.statusRefresh()
+	if cmd == nil {
+		t.Fatal("a refresh was expected in combat")
+	}
+	cmd() // run it as Bubble Tea would
+	want := []world.Request{{Name: "STATUS", Silent: true}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %v, want %v", link.sent, want)
+	}
+}
+
+func TestStatusRefreshWithoutLink(t *testing.T) {
+	m := menuModelT(nil)
+	m.world.state.Condition = combatCondition
+	if m.statusRefresh() != nil {
+		t.Fatal("no link: nothing to refresh")
+	}
+}

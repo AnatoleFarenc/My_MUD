@@ -9,6 +9,8 @@ import (
 
 var noReply = map[string]bool{"WALK": true}
 
+const quietMark = "~"
+
 func wireLine(r world.Request) string {
 	line := strings.Join(append([]string{r.Name}, r.Args...), " ")
 	return strings.Map(func(c rune) rune {
@@ -39,7 +41,11 @@ func (l *NetLink) Send(r world.Request) {
 	select {
 	case l.outbox <- line:
 		if !noReply[r.Name] {
-			l.pending = append(l.pending, r.Name)
+			entry := r.Name
+			if r.Silent {
+				entry = quietMark + entry
+			}
+			l.pending = append(l.pending, entry)
 		}
 	default:
 	}
