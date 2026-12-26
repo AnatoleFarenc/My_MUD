@@ -207,7 +207,12 @@ sent), which makes it a convenient trace for test reports.
 | `ATTACK <npc>` | only `npc.goblin` is hostile: `OK {"attacker_hp": .., "target_hp": .., "damage": 10, "status": "combat"}` (`victory` and the goblin leaves the room at 0 hp); others give `ERR 405 NPC_NOT_HOSTILE` or `ERR 404 NPC_NOT_FOUND` |
 | `QUEST <npc>` | the baker gives `fetch_herbs` once (`OK {"quest_id": ...}`), then `ERR 406 NO_QUEST_AVAILABLE` |
 | `QUESTS` | `OK [...]` with the quests asked for so far |
-| `CHAT <scope> <text>` | `OK`, then (unless `-echo=false`) `EVT <SCOPE> CHAT <name> <text>` back to the sender |
+| `GROUP CREATE` | `OK group=group.<name>`, or `ERR 402 ALREADY_IN_GROUP` |
+| `GROUP INVITE <user>` | `OK`, and `EVT GROUP INVITE <leader>` to the target; `ERR 401 NOT_IN_GROUP`, or `ERR 404 PLAYER_NOT_FOUND` (fake only) |
+| `GROUP JOIN <leader>` | `OK group=<id>`, then one `EVT GROUP JOIN <member>` per member already there and one for ourselves (an assumption, see below); `ERR 402`, or `ERR 404 GROUP_NOT_FOUND` (fake only). The members get `EVT GROUP JOIN <name>` |
+| `GROUP LEAVE` | `OK`, the others get `EVT GROUP LEAVE <name>`; `ERR 401 NOT_IN_GROUP` |
+| `CHAT GROUP <text>` | `OK`, the members get `EVT GROUP CHAT <name> <text>` (the sender too unless `-echo=false`); `ERR 401 NOT_IN_GROUP` |
+| `CHAT <scope> <text>` | for `ROOM` and `GLOBAL`: `OK`, then (unless `-echo=false`) `EVT <SCOPE> CHAT <name> <text>` back to the sender |
 | `WALK <x> <y>` | no reply, as in the contract |
 | `QUIT` | `OK bye`, then the connection is closed |
 | anything else | `ERR 400 INVALID_COMMAND` |
@@ -247,10 +252,13 @@ the change when they ask for `STATUS`, because the RFC has no event for damage.
 #### Limits
 
 - It is **not** a model of the real server: no `NAME_IN_USE` check, no
-  validation of `WALK`, no groups (`GROUP` gets `ERR 400 INVALID_COMMAND`), and combat and
+  validation of `WALK`, and combat and
   quests are a minimal script (one goblin, one quest).
 - `LOOK` always lists `alice` as the only other player, whatever the real
   connections are.
+- The member list sent when joining a group (one `EVT GROUP JOIN` per member, plus
+  one for ourselves) is an assumption: the RFC does not say how a newcomer learns
+  who is already in the group.
 - The echo of `CHAT` to its sender is an assumption (the RFC says the message
   is broadcast to the scope, without saying whether the sender is included).
   Check it against the real server before relying on it.

@@ -14,6 +14,7 @@ go run ./tools/fakeserver [-addr :4242] [-echo=false]
 |---|---|---|
 | `-addr` | `:4242` | address to listen on |
 | `-echo` | `true` | send our own `CHAT` back to the sender as an event |
+| `-ghost` | `ghost` | name of a fake player always standing in the bakery (empty for none) |
 
 Then start the client with `-addr localhost:4242 -name bob`. Every line in and
 out is logged here (`<-` received, `->` sent).
@@ -21,7 +22,7 @@ out is logged here (`<-` received, `->` sent).
 ## What it answers
 
 `CONNECT`, `LOOK`, `MOVE`, `TAKE`, `DROP`, `INVENTORY`, `STATUS`, `WHO`, `TALK`,
-`ATTACK`, `QUEST`, `QUESTS`, `CHAT`, `WALK` (no reply) and `QUIT`. Anything else gets
+`ATTACK`, `QUEST`, `QUESTS`, `GROUP`, `CHAT`, `WALK` (no reply) and `QUIT`. Anything else gets
 `ERR 400 INVALID_COMMAND`. Details and replies are in the architecture README,
 section "Testing tools".
 
@@ -56,5 +57,5 @@ After a `!hurt` (or an `ATTACK`), `STATUS` reports `combat` for 6 seconds, then
 
 ## Limits
 
-No `NAME_IN_USE` check, no `WALK` validation, no groups; combat and quests are a minimal script (one goblin, one quest).
-Do not use it for latency or load figures: measure the real server instead.     
+No `NAME_IN_USE` check, no `WALK` validation; combat and quests are a minimal script (one goblin, one quest).
+Do not use it for latency or load figures: measure the real server instead.

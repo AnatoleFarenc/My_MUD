@@ -24,6 +24,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -39,13 +40,12 @@ type room struct {
 
 // newRooms builds a fresh copy of the little world, one per client, so that
 // TAKE and DROP never leak from one session to another.
-func newRooms() map[string]*room {
-	return map[string]*room{
+func newRooms(ghost string) map[string]*room {
+	rooms := map[string]*room{
 		"loc.bakery": {
 			ID: "loc.bakery", Name: "Village Bakery",
 			Description: "A warm bakery filled with the scent of fresh bread.",
 			Exits:       map[string]string{"south": "loc.square"},
-			Players:     []string{"alice"},
 			Items:       []string{"item.herbs", "item.loaf_bread"},
 			NPCs:        []string{"npc.baker"},
 		},
@@ -57,6 +57,10 @@ func newRooms() map[string]*room {
 			NPCs:        []string{"npc.goblin"},
 		},
 	}
+	if ghost != "" { // a fake player who is always in the bakery
+		rooms["loc.bakery"].Players = []string{ghost}
+	}
+	return rooms
 }
 
 type lookRoom struct {
@@ -86,12 +90,15 @@ type client struct {
 	fightEnds atomic.Int64   // unix nanoseconds: "combat" lasts until then
 	targetHP  map[string]int // health of the hostile NPCs we fought
 	quests    []string       // ids of the quests we asked for
+	group     *group         // our group, nil when alone (guarded by server.mu)
 }
 
 type server struct {
 	mu      sync.Mutex
 	clients map[*client]bool
+	groups  map[string]*group
 	echo    bool
+	ghost   string // name of a fake player standing in the bakery, "" for none
 }
 
 func (c *client) send(line string) {
@@ -171,11 +178,12 @@ func (c *client) handle(line string) (quit bool) {
 		}
 		c.name = strings.TrimSpace(args)
 		c.send("OK connected")
+		c.srv.tellRoom(c.room, c, "EVT ROOM PRESENCE ENTER "+c.name)
 		c.srv.broadcast(fmt.Sprintf("EVT STATS players=%d", c.srv.count()))
 	case "LOOK":
 		c.send(jsonLine(lookReply{
 			Room:    lookRoom{r.ID, r.Name, r.Description, r.Exits},
-			Players: nonNil(r.Players), Items: nonNil(r.Items), NPCs: nonNil(r.NPCs),
+			Players: nonNil(append(slices.Clone(r.Players), c.srv.othersIn(c.room, c)...)), Items: nonNil(r.Items), NPCs: nonNil(r.NPCs),
 		}))
 	case "MOVE":
 		next, ok := r.Exits[strings.ToLower(strings.TrimSpace(args))]
@@ -183,8 +191,12 @@ func (c *client) handle(line string) (quit bool) {
 			c.send("ERR 301 NO_EXIT")
 			return false
 		}
+		c.srv.tellRoom(c.room, c, "EVT ROOM PRESENCE LEAVE "+c.name)
+		c.srv.mu.Lock() // other connections read our room
 		c.room = next
+		c.srv.mu.Unlock()
 		c.send("OK room=" + next)
+		c.srv.tellRoom(next, c, "EVT ROOM PRESENCE ENTER "+c.name)
 	case "TAKE":
 		id, ok := find(r.Items, args)
 		if !ok {
@@ -209,6 +221,8 @@ func (c *client) handle(line string) (quit bool) {
 		c.send(fmt.Sprintf("OK players=%d", c.srv.count()))
 	case "STATUS":
 		c.send(fmt.Sprintf(`OK {"hp": %d, "max_hp": 100, "status": %q}`, c.hp.Load(), c.condition()))
+	case "GROUP":
+		c.groupCommand(args)
 	case "ATTACK":
 		c.attack(r, args)
 	case "QUEST":
@@ -228,10 +242,12 @@ func (c *client) handle(line string) (quit bool) {
 			c.send("ERR 400 BAD_REQUEST")
 			return false
 		}
-		c.send("OK")
-		if c.srv.echo {
-			c.send(fmt.Sprintf("EVT %s CHAT %s %s", scope, c.name, text))
+		if scope == "GROUP" {
+			c.groupChat(text)
+			return false
 		}
+		c.send("OK")
+		c.srv.chat(c, scope, text)
 	case "WALK":
 		// No reply: the position corrections, if any, are events.
 	case "QUIT":
@@ -361,7 +377,7 @@ func nonNil(l []string) []string {
 }
 
 func (s *server) serve(conn net.Conn) {
-	c := &client{srv: s, conn: conn, room: "loc.bakery", rooms: newRooms(), targetHP: map[string]int{}}
+	c := &client{srv: s, conn: conn, room: "loc.bakery", rooms: newRooms(s.ghost), targetHP: map[string]int{}}
 	c.hp.Store(startHP)
 	s.mu.Lock()
 	s.clients[c] = true
@@ -369,7 +385,11 @@ func (s *server) serve(conn net.Conn) {
 	defer func() {
 		s.mu.Lock()
 		delete(s.clients, c)
+		s.leaveGroup(c)
 		s.mu.Unlock()
+		if c.name != "" {
+			s.tellRoom(c.room, c, "EVT ROOM PRESENCE LEAVE "+c.name)
+		}
 		conn.Close()
 		log.Printf("%-8s disconnected", c.label())
 	}()
@@ -388,6 +408,7 @@ func (s *server) serve(conn net.Conn) {
 
 func main() {
 	addr := flag.String("addr", ":4242", "listen address")
+	ghost := flag.String("ghost", "ghost", "name of a fake player standing in the bakery (empty for none)")
 	echo := flag.Bool("echo", true, "send our own CHAT messages back to their sender as events")
 	flag.Parse()
 
@@ -395,7 +416,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	s := &server{clients: map[*client]bool{}, echo: *echo}
+	s := &server{clients: map[*client]bool{}, groups: map[string]*group{}, echo: *echo, ghost: *ghost}
 	log.Printf("fake TAP server on %s (type EVT lines here to push them to the clients)", ln.Addr())
 
 	go func() {
