@@ -129,8 +129,8 @@ func TestJSONEntityIsNeverTouched(t *testing.T) {
 func TestStart(t *testing.T) {
 	s, _ := newTest(t)
 	evs := s.Start()
-	if len(evs) != 2 {
-		t.Fatalf("Start() gave %d events, want 2", len(evs))
+	if len(evs) != 2+len(doorEvents(s.m)) {
+		t.Fatalf("Start() gave %d events, want 2 plus the doors of the map", len(evs))
 	}
 	moved, okM := evs[0].(world.SelfMoved)
 	turned, okT := evs[1].(world.SelfTurned)
