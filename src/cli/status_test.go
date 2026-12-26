@@ -95,3 +95,27 @@ func TestStatusViewHidesUnknownVitals(t *testing.T) {
 		t.Fatalf("view = %q", got)
 	}
 }
+
+func TestStatusViewShowsGroup(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	st := m.world.state
+
+	if view := m.statusView(10, 40); strings.Contains(view, "Group") || strings.Contains(view, "Invited") {
+		t.Fatalf("nothing to say, got %q", view)
+	}
+
+	st.Invites = []string{"alice"}
+	if view := m.statusView(10, 40); !strings.Contains(view, "Invited by: alice") {
+		t.Fatalf("invitation missing in %q", view)
+	}
+
+	st.Apply(world.GroupJoined{ID: "g1"})
+	if view := m.statusView(10, 40); !strings.Contains(view, "Group: just you") || strings.Contains(view, "Invited") {
+		t.Fatalf("group alone: %q", view)
+	}
+
+	st.Apply(world.MemberJoined{Name: "bob"})
+	if view := m.statusView(10, 40); !strings.Contains(view, "Group: you, bob") {
+		t.Fatalf("members missing in %q", view)
+	}
+}

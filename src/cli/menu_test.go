@@ -79,7 +79,7 @@ func TestChoicesForReadsTheRoom(t *testing.T) {
 		{protocol.SourceRoomItems, []string{"item.herbs"}, true},
 		{protocol.SourceNPCs, []string{"npc.baker"}, true},
 		{protocol.SourceInventory, []string{"item.key"}, true},
-		{protocol.SourceInvites, nil, false}, // not tracked yet
+		{protocol.SourceInvites, nil, true},
 		{"", nil, false},
 	}
 	for _, c := range cases {
@@ -122,9 +122,9 @@ func TestFormDoesNotOpenWithoutChoice(t *testing.T) {
 
 func TestFormKeepsFreeTextWithoutSource(t *testing.T) {
 	m := menuModelT(&fakeLink{})
-	m.openForm([]string{"GROUP", "JOIN"}, []protocol.Arg{{Name: "leader-name", Kind: protocol.ArgWord, Source: protocol.SourceInvites}})
+	m.openForm([]string{"CHAT", "ROOM"}, []protocol.Arg{{Name: "message", Kind: protocol.ArgRest}})
 	if m.menu.form == nil || m.menu.form.choices() != nil {
-		t.Fatalf("invites must stay a free text input: %+v", m.menu.form)
+		t.Fatalf("an argument without source must stay a free text input: %+v", m.menu.form)
 	}
 }
 
@@ -191,5 +191,46 @@ func TestQuitDue(t *testing.T) {
 		if got := m.quitDue(now); got != c.want {
 			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestChoicesForInvites(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	m.world.state.Invites = []string{"alice", "bob"}
+
+	got, ok := m.choicesFor(protocol.Arg{Source: protocol.SourceInvites})
+	if !ok || !reflect.DeepEqual(got, []string{"alice", "bob"}) {
+		t.Fatalf("got %v, %v", got, ok)
+	}
+
+	m.world.state.Invites = nil
+	got, ok = m.choicesFor(protocol.Arg{Source: protocol.SourceInvites})
+	if !ok || len(got) != 0 {
+		t.Fatalf("no invitation: want an empty known list, got %v, %v", got, ok)
+	}
+}
+
+func TestFormOffersTheInvitations(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	m.world.state.Invites = []string{"alice", "bob"}
+	m.openForm([]string{"GROUP", "JOIN"}, []protocol.Arg{{Name: "leader-name", Kind: protocol.ArgWord, Source: protocol.SourceInvites}})
+	if m.menu.form == nil {
+		t.Fatal("the form should be open")
+	}
+	if got := m.menu.form.choices(); !reflect.DeepEqual(got, []string{"alice", "bob"}) {
+		t.Fatalf("got %v, want the two inviting leaders", got)
+	}
+}
+
+func TestOpenFormExplainsAnEmptyList(t *testing.T) {
+	m := menuModelT(&fakeLink{})
+	arg := protocol.Arg{Name: "leader-name", Kind: protocol.ArgWord, Source: protocol.SourceInvites}
+
+	m.openForm([]string{"GROUP", "JOIN"}, []protocol.Arg{arg})
+	if m.menu.form != nil {
+		t.Fatal("no form can open without anything to choose")
+	}
+	if want := "GROUP JOIN: no invitation received"; m.message != want {
+		t.Fatalf("message %q, want %q", m.message, want)
 	}
 }

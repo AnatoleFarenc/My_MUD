@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -55,7 +56,7 @@ func (m model) statusView(rows, width int) string {
 	if st == nil {
 		return "No room info yet"
 	}
-	lines := wrapRows(vitalsLines(st), width)
+	lines := wrapRows(slices.Concat(vitalsLines(st), groupLines(st)), width)
 	if st.Room.ID == "" {
 		lines = append(lines, "No room info yet")
 	} else {
@@ -65,4 +66,19 @@ func (m model) statusView(rows, width int) string {
 		lines = lines[:rows]
 	}
 	return strings.Join(lines, "\n")
+}
+
+func groupLines(st *world.State) []string {
+	var lines []string
+	if st.Group != "" {
+		members := "just you"
+		if len(st.Members) > 0 {
+			members = "you, " + strings.Join(st.Members, ", ")
+		}
+		lines = append(lines, "Group: "+members)
+	}
+	if len(st.Invites) > 0 {
+		lines = append(lines, "Invited by: "+strings.Join(st.Invites, ", "))
+	}
+	return lines
 }

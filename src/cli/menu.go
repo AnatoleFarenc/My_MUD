@@ -74,8 +74,27 @@ func (m *model) choicesFor(arg protocol.Arg) (list []string, ok bool) {
 		return slices.Clone(room.Items), true
 	case protocol.SourceInventory:
 		return slices.Clone(m.world.state.Inventory), true
+	case protocol.SourceInvites:
+		return slices.Clone(m.world.state.Invites), true
 	}
 	return nil, false
+}
+
+func emptyListText(path []string, arg protocol.Arg) string {
+	what := "nothing to choose for " + arg.Name
+	switch arg.Source {
+	case protocol.SourceInvites:
+		what = "no invitation received"
+	case protocol.SourceInventory:
+		what = "your inventory is empty"
+	case protocol.SourceRoomItems:
+		what = "no item in this room"
+	case protocol.SourceNPCs:
+		what = "nobody to talk to here"
+	case protocol.SourcePlayers:
+		what = "no other player in this room"
+	}
+	return strings.Join(path, " ") + ": " + what
 }
 
 func (m *model) openForm(path []string, args []protocol.Arg) {
@@ -86,7 +105,9 @@ func (m *model) openForm(path []string, args []protocol.Arg) {
 			continue
 		}
 		if len(list) == 0 {
-			m.message = "No " + arg.Name + " available here"
+			text := emptyListText(path, arg)
+			m.message = text
+			m.addLog(text, true)
 			return
 		}
 		lists[i] = list
