@@ -12,7 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-var notInMenu = map[string]bool{"MOVE": true, "CONNECT": true}
+var notInMenu = map[string]bool{"MOVE": true, "CONNECT": true, "CHAT": true}
 
 const quitGrace = time.Second
 

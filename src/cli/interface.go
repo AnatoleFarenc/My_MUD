@@ -104,21 +104,16 @@ func box(title, body string, w, h int, active bool) string {
 }
 
 func (m model) viewMenu() []string {
-	activeForm := false
-	activeCommand := false
-	if m.menu.form != nil {
-		activeForm = true
-	}
-	panels := []string(nil)
+	focused := m.focus == focusMenu
+	formOpen := m.menu.form != nil
 
+	var panels []string
 	for idx, level := range m.menu.levels {
-		if idx == len(m.menu.levels)-1 && m.menu.form == nil {
-			activeCommand = true
-		}
-		panels = append(panels, renderMenu(level, activeCommand))
+		isLast := idx == len(m.menu.levels)-1 && !formOpen
+		panels = append(panels, renderMenu(level, isLast && focused))
 	}
-	if m.menu.form != nil {
-		panels = append(panels, renderForm(m.menu.form, activeForm))
+	if formOpen {
+		panels = append(panels, renderForm(m.menu.form, focused))
 	}
 	startVisible := max(0, len(panels)-maxVisibleMenu)
 	return panels[startVisible:]
