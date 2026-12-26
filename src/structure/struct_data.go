@@ -26,6 +26,8 @@ type ListNpcs struct {
 
 type Npc struct {
 	Name        string               `yaml:"name"`
+	Loc         []string             `yaml:"loc"`
+	Pos         [][]float32          `yaml:"pos"`
 	Role        string               `yaml:"role"`
 	Description string               `yaml:"description"`
 	QuestID     string               `yaml:"quest_id"`
@@ -55,12 +57,14 @@ type Quest struct {
 	Description string      `yaml:"description"`
 	Objectives  []Objective `yaml:"objectives"`
 	Reward      Reward      `yaml:"reward"`
+	Finished	bool
 }
 
 type Objective struct {
 	Type   string `yaml:"type"`
 	ItemID string `yaml:"item_id"`
 	Count  int    `yaml:"count"`
+	Done   bool	  `yaml:"done"`
 }
 
 type Reward struct {

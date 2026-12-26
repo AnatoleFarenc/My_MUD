@@ -7,7 +7,7 @@ type Player struct{
     Equip Item
     Health int
     Group []Player
-    Quest bool
+    Quest Quests
     Inventory Items
     Username string
 }

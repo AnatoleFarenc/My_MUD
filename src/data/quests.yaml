@@ -7,14 +7,30 @@ quests:
       - type: "deliver_item"
         item_id: "item.heads_of_wrath"
         count: 1
+        done: false
       - type: "deliver_item"
         item_id: "item.hands_of_bargaining"
         count: 1
+        done: false
       - type: "deliver_item"
         item_id: "item.heart_of_sorrows"
         count: 1
+        done: false
     reward:
       spawn_npc:
         npc_id: "npc.her"
         location: "loc.start"
       message: "The lake turns green, then shatters into color. Something rises from the water..."
+
+  quests.promise_without_value:
+    title: "promise without value"
+    giver: "npc.bargainer"
+    description: "Bring a promise to The bargainer."
+    objectives:
+      - type: "deliver_item"
+        item_id: "item.promise"
+        count: 1
+        done: false
+    reward:
+      spawn_item:
+        item_id: "item.hands_of_bargaining"

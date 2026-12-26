@@ -52,7 +52,9 @@ func Add_player(conf *Structure.World, player_id string, username string){
 		Equip : Structure.Item{},
 		Health : Constant.Max_health_player,
 		Group : []Structure.Player{},
-		Quest : false, // une seul quete donc false si pas commencer
+		Quest : Structure.Quests{
+			Quests: make(map[string]Structure.Quest),
+		},
 		Inventory : Structure.Items{
 			Items: make(map[string]Structure.Item),
 		},
@@ -166,4 +168,45 @@ func Take(conf *Structure.World, player_id string, item_id string) string {
 
 func Inventory(conf *Structure.World, player_id string) Structure.Items{
 	return conf.List_play[player_id].Inventory
+}
+
+func Talk(conf *Structure.World, player_id string, target string) string {
+	npc, ok := conf.Data_game.ListNpcs.Npcs[target]
+	if !ok {
+		return "This npc does not exist"
+	}
+	pl := conf.List_play[player_id]
+	inRange := false
+	for _, pos := range npc.Pos {
+		dx := math.Floor(float64(pl.Pos[0])) - math.Floor(float64(pos[0]))
+		dy := math.Floor(float64(pl.Pos[1])) - math.Floor(float64(pos[1]))
+		if math.Abs(dx) <= 1 && math.Abs(dy) <= 1 {
+			inRange = true
+			break
+		}
+	}
+	if !inRange {
+		return "The npc is too far away to talk"
+	}
+	if npc.Role == "quest_giver" {
+		quest, started := pl.Quest.Quests[npc.QuestID]
+		if !started {
+			return strings.Join(npc.Dialogue["quest_offer"], "\n")
+		}
+		allDone := quest.Finished
+		if !allDone && len(quest.Objectives) > 0 {
+			allDone = true
+			for _, obj := range quest.Objectives {
+				if !obj.Done {
+					allDone = false
+					break
+				}
+			}
+		}
+		if allDone {
+			return strings.Join(npc.Dialogue["quest_complete"], "\n")
+		}
+		return strings.Join(npc.Dialogue["quest_in_progress"], "\n")
+	}
+	return strings.Join(npc.Dialogue["default"], "\n")
 }

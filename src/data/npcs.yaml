@@ -1,6 +1,29 @@
 npcs:
   npc.lake_presence:
     name: "Presence of the Lake"
+    loc:
+      - "loc.start"
+    pos:
+      - [1.0, 3.0]
+      - [2.0, 3.0]
+      - [1.0, 4.0]
+      - [2.0, 4.0]
+      - [3.0, 4.0]
+      - [4.0, 4.0]
+      - [1.0, 5.0]
+      - [2.0, 5.0]
+      - [3.0, 5.0]
+      - [4.0, 5.0]
+      - [5.0, 5.0]
+      - [6.0, 5.0]
+      - [2.0, 6.0]
+      - [3.0, 6.0]
+      - [4.0, 6.0]
+      - [5.0, 6.0]
+      - [3.0, 7.0]
+      - [4.0, 7.0]
+      - [5.0, 7.0]
+      - [6.0, 7.0]
     role: "quest_giver"
     description: "A still, pale reflection rippling across the dark water."
     quest_id: "path_of_grief"
@@ -10,7 +33,7 @@ npcs:
     dialogue:
       quest_offer:
         - "She is still here... just beneath the surface."
-        - "Take the blade by the shore. Bring me what remains of her: the Heads of Wrath, the Hands of the Bargaining, and the Heart of Sorrows."
+        - "Take the blade by the shore. Bring me what remains: the Heads of Wrath, the Hands of the Bargaining, and the Heart of Sorrows."
       quest_in_progress:
         - "The water waits. You haven't brought all the pieces yet."
       quest_complete:
@@ -18,15 +41,24 @@ npcs:
 
   npc.bargainer:
     name: "The Bargainer"
-    role: "merchant"
+    loc:
+      - "loc.jail"
+    pos:
+      - [5.0, 2.0]
+    role: "quest_giver"
     description: "A hunched silhouette resting its hands on an old rusted scale."
     quest_id: "promise_without_value"
     stats:
       hp: 50
       hostile: false
     dialogue:
-      default:
-        - "So... u want something? i have a lot to offer"
+      quest_offer:
+        - "So... u want those hands? i have an offer for you"
+        - "Give me one promise and they are yours"
+      quest_in_progress:
+        - "You haven't brought what i want yet."
+      quest_complete:
+        - "Take it... thats yours now"
     selling:
       - item.hands_of_bargaining:
           price:
@@ -37,6 +69,11 @@ npcs:
 
   npc.the_lost:
     name: "The Lost One"
+    loc:
+      - "loc.alley1"
+      - "loc.alley2"
+    pos:
+      - [4.0, 2.0]
     role: "enemy"
     description: "A wandering husk whispering fragments of forgotten anger."
     stats:
@@ -51,6 +88,10 @@ npcs:
 
   npc.blind_rage:
     name: "The Blind Rage"
+    loc: 
+      - "loc.wrath_room"
+    pos:
+      - [4.0, 5.0]
     role: "boss"
     description: "A towering figure stained in crimson, thrashing blindly among the tombstones."
     stats:
@@ -61,12 +102,16 @@ npcs:
       - "item.heads_of_wrath"
     dialogue:
       default:
-        - "Break it all! Nothing stays!"
+        - "Let me tell you how much i come to hate since i began to live"
       on_death:
-        - "The fury collapses into silence."
+        - "The fury collapses into silence. And only silence stay"
 
   npc.ache_of_sadness:
     name: "Ache of Sadness"
+    loc: 
+      - "loc.sorrow_room"
+    pos:
+      - [4.0, 5.0]
     role: "boss"
     description: "A motionless figure sitting in ankle-deep blue water, weeping endlessly."
     stats:
@@ -83,6 +128,10 @@ npcs:
 
   npc.her:
     name: "Her"
+    loc:
+      - "loc.start"
+    pos:
+      - [4.0, 1.0]
     role: "boss"
     description: "An amalgam of sorrow, wrath, and broken bargains rising from the lake."
     stats:
