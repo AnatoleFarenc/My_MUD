@@ -201,9 +201,12 @@ sent), which makes it a convenient trace for test reports.
 | `MOVE <dir>` | `OK room=<id>`, or `ERR 301 NO_EXIT` |
 | `TAKE <item>` / `DROP <item>` | `OK taken=<id>` / `OK dropped=<id>`, or `ERR 404 ...`; the item really moves between the room and the inventory. An item is found by its id (`item.herbs`) or its short name (`Herbs`), case ignored |
 | `INVENTORY` | `OK [...]` (a JSON array of ids) |
-| `STATUS` | `OK {"hp": 80, "max_hp": 100, "status": "healthy"}` |
+| `STATUS` | `OK {"hp": <hp>, "max_hp": 100, "status": "healthy"}` (`combat` for 6 seconds after a blow, then `healthy`) |
 | `WHO` | `OK players=<n>` (number of open connections) |
 | `TALK <npc>` | `OK Welcome to my bakery!`, or `ERR 404 NPC_NOT_FOUND` |
+| `ATTACK <npc>` | only `npc.goblin` is hostile: `OK {"attacker_hp": .., "target_hp": .., "damage": 10, "status": "combat"}` (`victory` and the goblin leaves the room at 0 hp); others give `ERR 405 NPC_NOT_HOSTILE` or `ERR 404 NPC_NOT_FOUND` |
+| `QUEST <npc>` | the baker gives `fetch_herbs` once (`OK {"quest_id": ...}`), then `ERR 406 NO_QUEST_AVAILABLE` |
+| `QUESTS` | `OK [...]` with the quests asked for so far |
 | `CHAT <scope> <text>` | `OK`, then (unless `-echo=false`) `EVT <SCOPE> CHAT <name> <text>` back to the sender |
 | `WALK <x> <y>` | no reply, as in the contract |
 | `QUIT` | `OK bye`, then the connection is closed |
@@ -211,7 +214,7 @@ sent), which makes it a convenient trace for test reports.
 
 The world has two rooms: `loc.bakery` (exit `south`; player `alice`; items
 `item.herbs` and `item.loaf_bread`; NPC `npc.baker`) and `loc.square` (exit
-`north`; item `item.coin`). Each connection gets its own copy, so a `TAKE` in
+`north`; item `item.coin`; hostile NPC `npc.goblin`). Each connection gets its own copy, so a `TAKE` in
 one client never changes what another client sees.
 
 #### Pushing events by hand
@@ -230,11 +233,22 @@ EVT GLOBAL CHAT alice hello everyone
 A line that is not valid TAP can be typed too: the client must display it as
 `? <line>` in its journal instead of ignoring it.
 
+#### Server-side commands
+
+A line starting with `!` is a command for the fake server itself. It changes
+the game state of every connected client and sends **nothing**: the clients see
+the change when they ask for `STATUS`, because the RFC has no event for damage.
+
+```
+!hurt 30     take 30 hit points from every client
+!heal 30     give 30 hit points to every client (up to 100)
+```
+
 #### Limits
 
 - It is **not** a model of the real server: no `NAME_IN_USE` check, no
-  validation of `WALK`, no groups, no combat or quests (`GROUP`, `ATTACK`,
-  `QUEST`, `QUESTS` get `ERR 400 INVALID_COMMAND`).
+  validation of `WALK`, no groups (`GROUP` gets `ERR 400 INVALID_COMMAND`), and combat and
+  quests are a minimal script (one goblin, one quest).
 - `LOOK` always lists `alice` as the only other player, whatever the real
   connections are.
 - The echo of `CHAT` to its sender is an assumption (the RFC says the message
