@@ -15,7 +15,7 @@ package commands
     )
 
 
-func LOAD_WORLD(conf *Structure.World){
+func Load_world(conf *Structure.World){
 	paths := []string{
 		Constant.Path_item,
 		Constant.Path_npcs,
@@ -28,10 +28,18 @@ func LOAD_WORLD(conf *Structure.World){
 		log.Fatalf("invalid world data: %v", err)
 	}
 	fmt.Println("World data loaded and validated successfully!")
+	for _, room := range data.Rooms.Rooms {
+		if room.Items == nil {
+			room.Items = make(map[string]Structure.RoomDrop)
+		}
+	}
 	conf.Data_game = data
+	if conf.List_play == nil {
+		conf.List_play = make(map[string]Structure.Player)
+	}
 }
 
-func ADD_PLAYER(conf *Structure.World, player_id string, username string){
+func Add_player(conf *Structure.World, player_id string, username string){
 	slices := []float32{Constant.Spawn_pos[0], Constant.Spawn_pos[1]}
 	for _, pl := range conf.List_play{
 		if pl.Username == username{
@@ -45,13 +53,15 @@ func ADD_PLAYER(conf *Structure.World, player_id string, username string){
 		Health : Constant.Max_health_player,
 		Group : []Structure.Player{},
 		Quest : false, // une seul quete donc false si pas commencer
-		Inventory : Structure.Items{},
+		Inventory : Structure.Items{
+			Items: make(map[string]Structure.Item),
+		},
 		Username: username,
 	}	
 	conf.List_play[player_id] = player
 }
 
-func REMOVE_PLAYER(conf *Structure.World, player_id string){
+func Remove_player(conf *Structure.World, player_id string){
 	delete(conf.List_play, player_id)
 }
 
@@ -73,7 +83,6 @@ func LOOK(conf *Structure.World, player_id string) string {
 	pl_in_room := []string{}
 	for _, pl := range conf.List_play{
 		if pl.C_room.Name == room.Name && pl.Username != conf.List_play[player_id].Username{
-
 			pl_in_room = append(pl_in_room, pl.Username)
 		}
 	}
@@ -82,7 +91,7 @@ func LOOK(conf *Structure.World, player_id string) string {
 	return strings.Join(detail, "\n") + "\n"
 }
 
-func WALK(conf *Structure.World, player_id string, new_pos []float32) error {
+func Walk(conf *Structure.World, player_id string, new_pos []float32) error {
 	path := "map/" + conf.List_play[player_id].C_room.Name + ".txt"
 	contenu, err := os.ReadFile(path)
 	if err != nil{
@@ -92,8 +101,8 @@ func WALK(conf *Structure.World, player_id string, new_pos []float32) error {
 	for _, line := range strings.Split(string(contenu), "\n"){
 		carte = append(carte, []rune(line))
 	}
-	row := int(math.Floor(float64(new_pos[0])))
-	col := int(math.Floor(float64(new_pos[1])))
+	row := int(math.Floor(float64(new_pos[1])))
+	col := int(math.Floor(float64(new_pos[0])))
 	if row < 0 || col < 0 || row >= len(carte) || col >= len(carte[row]) {
 		return fmt.Errorf("The new position is out of bound")
 	}
@@ -105,7 +114,7 @@ func WALK(conf *Structure.World, player_id string, new_pos []float32) error {
 	return nil
 }
 
-func MOVE(conf *Structure.World, player_id string, dir string) string {
+func Move(conf *Structure.World, player_id string, dir string) string {
 	if slices.Contains(Constant.Dir, dir) == false{
 		return ""
 	}
@@ -118,4 +127,43 @@ func MOVE(conf *Structure.World, player_id string, dir string) string {
 	pl.C_room = conf.Data_game.Rooms.Rooms[exit.Exits[dir]]
 	conf.List_play[player_id] = pl
 	return exit.Exits[dir]
+}
+
+func Drop(conf *Structure.World, player_id string, item_name string, n int) string {
+	inventory := conf.List_play[player_id].Inventory.Items
+	room := conf.List_play[player_id].C_room
+	if slices.Contains(slices.Collect(maps.Keys(inventory)), item_name) == false{
+		return "The player not had the Item"
+	}
+	pl := conf.List_play[player_id]
+	pl.C_room.N_item += 1
+	conf.List_play[player_id] = pl
+	id_item := fmt.Sprintf("%s_%s_%d", item_name, room.Name, room.N_item)
+	drop := Structure.RoomDrop{
+		Item : inventory[item_name],
+		Count : n,
+		Pos : []float32{conf.List_play[player_id].Pos[0], conf.List_play[player_id].Pos[1]},
+	}
+	delete(conf.List_play[player_id].Inventory.Items, item_name)
+	conf.List_play[player_id].C_room.Items[id_item] = drop
+	return "You droped a object"
+}
+
+func Take(conf *Structure.World, player_id string, item_id string) string {
+	pl := conf.List_play[player_id]
+	item, ok := pl.C_room.Items[item_id]
+	if !ok { return "no object in the room" }
+	dx := pl.Pos[0] - item.Pos[0]
+	dy := pl.Pos[1] - item.Pos[1]
+	if  math.Abs(float64(dx)) > 1 ||  math.Abs(float64(dy)) > 1{
+		return "The player is too far away to pickup the item"
+	}
+	pl.Inventory.Items[item.Item.Name] = item.Item
+	delete(pl.C_room.Items, item_id)
+	conf.List_play[player_id] = pl
+	return "ft"
+}
+
+func Inventory(conf *Structure.World, player_id string) Structure.Items{
+	return conf.List_play[player_id].Inventory
 }

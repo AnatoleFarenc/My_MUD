@@ -61,14 +61,6 @@ func Validate(data *Structure.DataGame) error {
 				return fmt.Errorf("room %q: spawn %q has invalid count %d", roomID, spawn.NpcType, spawn.Count)
 			}
 		}
-		for _, drop := range room.Items {
-			if _, ok := data.Items.Items[drop.ItemID]; !ok {
-				return fmt.Errorf("room %q: item drop references unknown item %q", roomID, drop.ItemID)
-			}
-			if drop.Count <= 0 {
-				return fmt.Errorf("room %q: item %q has invalid count %d", roomID, drop.ItemID, drop.Count)
-			}
-		}
 	}
 	if !hasSafeZone {
 		return fmt.Errorf("world has no safe_zone room for respawn")

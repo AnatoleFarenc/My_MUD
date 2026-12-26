@@ -70,7 +70,7 @@ type Reward struct {
 }
 
 type Rooms struct {
-	Rooms map[string]Room `yaml:"rooms"`
+	Rooms map[string]*Room `yaml:"rooms"`
 }
 
 type Room struct {
@@ -82,6 +82,7 @@ type Room struct {
 	PosExits    map[string][]float32 `yaml:"pos_exits"`
 	Spawns      []Spawn              `yaml:"spawns"`
 	Items       map[string]RoomDrop
+	N_item		int
 }
 
 type Spawn struct {

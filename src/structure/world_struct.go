@@ -3,7 +3,7 @@ package Structure
 
 type Player struct{
     Pos []float32
-    C_room Room
+    C_room *Room
     Equip Item
     Health int
     Group []Player
