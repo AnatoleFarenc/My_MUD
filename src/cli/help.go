@@ -10,11 +10,11 @@ func (m model) helpLine() string {
 	case m.confirm != nil:
 		s = "y/Enter confirm   n/Esc cancel"
 	case m.focus == focusChat:
-		s = "Enter send   Tab / Shift+Tab channel   Esc back to the game"
+		s = "Enter send   Tab / Shift+Tab channel /cmd raw   Esc back to the game"
 	case m.focus == focusMenu:
 		s = "arrows move   Enter select   Esc back"
 	default:
-		s = "w a s d / arrows walk   q e turn   f interact   Space menu   Enter chat   Ctrl+C quit"
+		s = "w a s d / arrows walk   q e turn   f interact   Space menu   Enter chat/cmd   Ctrl+C quit"
 	}
 	return lipgloss.NewStyle().
 		MaxWidth(m.width).

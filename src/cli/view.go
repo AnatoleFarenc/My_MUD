@@ -33,7 +33,7 @@ func (m model) viewLayout() string {
 		viewBox = box("VIEW", "", viewW, topH, false)
 	}
 	history := box("CHAT", m.chatView(topH-chatInputH-chatChrome, chatW-chatPad), chatW, topH-chatInputH, false)
-	channel := box("", m.chatScope(), channelW, chatInputH, m.focus == focusChat)
+	channel := box("", m.channelLabel(), channelW, chatInputH, m.focus == focusChat)
 	input := box("", m.chatInputView(chatW-channelW-chatPad), chatW-channelW, chatInputH, m.focus == focusChat)
 
 	chatCol := lipgloss.JoinVertical(lipgloss.Left,

@@ -43,6 +43,9 @@ func (l *NetLink) readLoop() {
 
 		msg, err := protocol.Parse(line)
 		if err != nil {
+			if text := printable(line); text != "" {
+				l.emit(world.Notice{Text: "? " + text})
+			}
 			continue
 		}
 		cmd := ""

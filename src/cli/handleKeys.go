@@ -2,6 +2,7 @@ package cli
 
 import (
 	"strings"
+	"time"
 
 	"tap/src/world"
 
@@ -76,6 +77,9 @@ func (m model) onMoveTick() (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 func (m *model) send(r world.Request) tea.Cmd {
+	if r.Name == "QUIT" {
+		m.quitDeadline = time.Now().Add(quitGrace)
+	}
 	m.message = "-> " + r.Name + " " + strings.Join(r.Args, " ")
 	if m.link != nil {
 		m.link.Send(r)

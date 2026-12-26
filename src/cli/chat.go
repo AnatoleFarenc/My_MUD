@@ -54,6 +54,9 @@ func (m model) handleChatKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if text == "" {
 			return m, nil
 		}
+		if raw, ok := rawRequest(text); ok {
+			return m, m.send(raw)
+		}
 		return m, m.send(world.Request{Name: "CHAT", Args: []string{m.chatScope(), text}})
 	case tea.KeyBackspace:
 		if n := len(m.chat.input); n > 0 {

@@ -2,6 +2,7 @@ package netlink
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"tap/src/protocol"
@@ -87,5 +88,33 @@ func TestTranslateQuit(t *testing.T) {
 	want := []world.Event{world.Notice{Text: "QUIT: bye"}, world.SessionEnded{}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}
+
+func TestPrintable(t *testing.T) {
+	long := strings.Repeat("a", maxShown+50)
+	cases := []struct{ name, in, want string }{
+		{"plain", "WHAT IS THIS", "WHAT IS THIS"},
+		{"control characters are removed", "EVT \x1b[2J ROOM \x07x\r", "EVT [2J ROOM x"},
+		{"blank line", "  \r", ""},
+		{"long line is capped", long, strings.Repeat("a", maxShown) + "..."},
+	}
+	for _, c := range cases {
+		if got := printable(c.in); got != c.want {
+			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestUnparsedServerLineIsShown(t *testing.T) {
+	l, err := Connect(fakeServer(t, "OK connected\nWHAT IS THIS\n\nEVT NOPE x\n"), "anate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for _, want := range []string{"? WHAT IS THIS", "? EVT NOPE x"} { // the blank line shows nothing
+		if got := nextNotice(t, l); got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
 	}
 }

@@ -207,8 +207,5 @@ func (m *model) sendPath(path, values []string) {
 	if len(args) == 0 {
 		args = nil
 	}
-	if parts[0] == "QUIT" {
-		m.quitDeadline = time.Now().Add(quitGrace)
-	}
 	m.send(world.Request{Name: parts[0], Args: args})
 }
