@@ -82,7 +82,7 @@ func TestStatusViewShowsVitalsAndOnline(t *testing.T) {
 	st.HP, st.MaxHP, st.Condition, st.Online = 80, 100, "healthy", 3
 
 	got := m.statusView(10, 40)
-	for _, want := range []string{"80/100", "State: healthy", "Online: 3", "No room info yet"} {
+	for _, want := range []string{"80/100", "healthy", "3 online", "No room info yet"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("view lacks %q:\n%s", want, got)
 		}
