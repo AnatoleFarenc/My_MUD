@@ -155,3 +155,55 @@ func TestTranslateNPCReplies(t *testing.T) {
 		}
 	}
 }
+
+func TestTranslateGroup(t *testing.T) {
+	ok := func(data string) protocol.Message { return protocol.OKMsg{Data: data} }
+	evt := func(name, args string) protocol.Message {
+		return protocol.EvtMsg{Type: protocol.EventGroup, Name: name, Args: args}
+	}
+	last := func(evs []world.Event) world.Event {
+		if len(evs) == 0 {
+			return nil
+		}
+		return evs[len(evs)-1]
+	}
+	tests := []struct {
+		name string
+		msg  protocol.Message
+		cmd  string
+		want world.Event
+	}{
+		{"create", ok("group=g1"), "GROUP CREATE", world.GroupJoined{ID: "g1"}},
+		{"join", ok("group=g2"), "GROUP JOIN", world.GroupJoined{ID: "g2"}},
+		{"leave", ok(""), "GROUP LEAVE", world.GroupLeft{}},
+		{"invite reply changes nothing", ok(""), "GROUP INVITE", world.Notice{Text: "GROUP INVITE: ok"}},
+		{"create without id", ok(""), "GROUP CREATE", world.Notice{Text: "GROUP CREATE: ok"}},
+		{"invitation", evt("INVITE", "alice"), "", world.GroupInvited{Leader: "alice"}},
+		{"member joins", evt("JOIN", "bob"), "", world.MemberJoined{Name: "bob"}},
+		{"member leaves", evt("LEAVE", "bob"), "", world.MemberLeft{Name: "bob"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := last(translate(tc.msg, tc.cmd)); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+	if evs := translate(evt("JOIN", ""), ""); len(evs) != 1 {
+		t.Fatalf("an event without a name keeps only its journal line, got %#v", evs)
+	}
+}
+
+func TestPendingName(t *testing.T) {
+	cases := map[string]world.Request{
+		"GROUP LEAVE": {Name: "GROUP", Args: []string{"leave"}},
+		"GROUP JOIN":  {Name: "GROUP", Args: []string{"JOIN", "alice"}},
+		"GROUP":       {Name: "GROUP"},
+		"LOOK":        {Name: "LOOK"},
+	}
+	for want, r := range cases {
+		if got := pendingName(r); got != want {
+			t.Errorf("pendingName(%v) = %q, want %q", r, got, want)
+		}
+	}
+}

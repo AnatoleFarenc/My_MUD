@@ -376,3 +376,32 @@ func TestApplyHPChanged(t *testing.T) {
 		t.Fatalf("hp = %d", s.HP)
 	}
 }
+
+func TestApplyGroup(t *testing.T) {
+	s := NewState(nil)
+
+	s.Apply(GroupInvited{Leader: "alice"})
+	s.Apply(GroupInvited{Leader: "alice"}) // duplicate invitation
+	s.Apply(GroupInvited{Leader: "bob"})
+	if !reflect.DeepEqual(s.Invites, []string{"alice", "bob"}) {
+		t.Fatalf("invites: %v", s.Invites)
+	}
+
+	s.Apply(GroupJoined{ID: "g1"})
+	if s.Group != "g1" || len(s.Invites) != 0 {
+		t.Fatalf("joined: group %q, invites %v", s.Group, s.Invites)
+	}
+
+	s.Apply(MemberJoined{Name: "alice"})
+	s.Apply(MemberJoined{Name: "alice"}) // same event twice
+	s.Apply(MemberJoined{Name: "bob"})
+	s.Apply(MemberLeft{Name: "alice"})
+	if !reflect.DeepEqual(s.Members, []string{"bob"}) {
+		t.Fatalf("members: %v", s.Members)
+	}
+
+	s.Apply(GroupLeft{})
+	if s.Group != "" || s.Members != nil {
+		t.Fatalf("left: group %q, members %v", s.Group, s.Members)
+	}
+}

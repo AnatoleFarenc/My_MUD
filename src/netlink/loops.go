@@ -60,8 +60,10 @@ func (l *NetLink) readLoop() {
 			evs = withoutNotices(evs)
 		}
 		for _, ev := range evs {
-			ev = l.asSelf(ev)
-			l.emit(ev)
+			if m, ok := ev.(world.MemberJoined); ok && m.Name == l.self {
+				continue
+			}
+			l.emit(l.asSelf(ev))
 		}
 	}
 }

@@ -151,5 +151,21 @@ func (s *State) Apply(e Event) {
 		}
 	case OnlineCounted:
 		s.Online = e.N
+	case GroupJoined:
+		s.Group = e.ID
+		s.Invites = nil
+	case GroupLeft:
+		s.Group, s.Members = "", nil
+	case GroupInvited:
+		if !slices.Contains(s.Invites, e.Leader) {
+			s.Invites = append(s.Invites, e.Leader)
+		}
+	case MemberJoined:
+		if !slices.Contains(s.Members, e.Name) {
+			s.Members = append(s.Members, e.Name)
+		}
+	case MemberLeft:
+		s.Members = slices.DeleteFunc(slices.Clone(s.Members), func(n string) bool { return n == e.Name })
 	}
+
 }

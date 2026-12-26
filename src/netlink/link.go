@@ -41,7 +41,7 @@ func (l *NetLink) Send(r world.Request) {
 	select {
 	case l.outbox <- line:
 		if !noReply[r.Name] {
-			entry := r.Name
+			entry := pendingName(r)
 			if r.Silent {
 				entry = quietMark + entry
 			}

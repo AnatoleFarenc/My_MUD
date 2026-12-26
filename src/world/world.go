@@ -78,6 +78,9 @@ type State struct {
 	HP, MaxHP int
 	Condition string
 	Online    int
+	Group     string
+	Members   []string
+	Invites   []string
 }
 
 func NewState(c Collider) *State {

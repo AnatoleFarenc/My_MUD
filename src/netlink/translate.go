@@ -43,6 +43,11 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 
 			}
 		}
+		if strings.HasPrefix(cmd, "GROUP") {
+			if evs, ok := translateGroupReply(cmd, m.Data); ok {
+				return evs
+			}
+		}
 		if cmd == "QUIT" {
 			return append(notice("QUIT: "+m.Data), world.SessionEnded{})
 		}
@@ -96,6 +101,9 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 			return translatePos(m.Args)
 		}
 		evs := notice(fmt.Sprintf("[%s] %s %s", label, m.Name, m.Args))
+		if m.Type == protocol.EventGroup {
+			evs = append(evs, translateGroupEvent(m.Name, m.Args)...)
+		}
 		if m.Name == "PRESENCE" {
 			action, who, _ := strings.Cut(m.Args, " ")
 			switch action {
