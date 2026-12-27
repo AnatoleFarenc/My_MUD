@@ -1,0 +1,40 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"time"
+
+	"tap/src/gui"
+	"tap/src/netlink"
+)
+
+func main () {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "gui", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	addr := flag.String("addr", "127.0.0.1:4242", "TAP server address host:port")
+	name := flag.String("name", "anate", "username sent with CONNECT")
+	listen := flag.String("listen", "127.0.0.1:8080", "address of the page (keep it on localhost)")
+	flag.Parse()
+
+	link, err := netlink.Connect(*addr, *name)
+	if err != nil {
+		return fmt.Errorf("connection failed: %w", err)
+	}
+	defer link.Close()
+
+	bridge := gui.New(link)
+	go bridge.Run()
+
+	log.Printf("open http://%s in your browser", *listen)
+	srv := &http.Server{Addr: *listen, Handler: bridge.Handler(), ReadTimeout: 5 * time.Second}
+	return srv.ListenAndServe()
+}
