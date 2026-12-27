@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -57,10 +58,13 @@ func (c *client) groupCommand(args string) {
 		}
 		target := s.byName(rest)
 		if target == nil || target == c {
-			c.send("ERR 404 PLAYER_NOT_FOUND") // not in the RFC: only for this fake
+			c.send("ERR 404 PLAYER_NOT_FOUND") // extension agreed with the server team
 			return
 		}
 		c.send("OK")
+		if !slices.Contains(target.invites, c.group.leader) {
+			target.invites = append(target.invites, c.group.leader)
+		}
 		target.send("EVT GROUP INVITE " + c.group.leader)
 	case "JOIN":
 		if c.group != nil {
@@ -69,19 +73,23 @@ func (c *client) groupCommand(args string) {
 		}
 		g := s.groupOf(rest)
 		if g == nil {
-			c.send("ERR 404 GROUP_NOT_FOUND") // not in the RFC: only for this fake
+			c.send("ERR 404 GROUP_NOT_FOUND") // extension agreed with the server team
 			return
 		}
+		if !slices.ContainsFunc(c.invites, func(l string) bool { return strings.EqualFold(l, g.leader) }) {
+			c.send("ERR 403 NOT_INVITED")
+			return
+		}
+		c.invites = nil // the invitation is consumed
 		c.send("OK group=" + g.id)
-		// Assumption to confirm with the server team: the newcomer receives one
-		// JOIN per member already there, then one for itself.
+		// As agreed with the server team: the newcomer receives one JOIN per
+		// member already there (none for itself), the others receive one for it.
 		for _, m := range g.members {
 			c.send("EVT GROUP JOIN " + m.name)
 			m.send("EVT GROUP JOIN " + c.name)
 		}
 		g.members = append(g.members, c)
 		c.group = g
-		c.send("EVT GROUP JOIN " + c.name)
 	case "LEAVE":
 		if c.group == nil {
 			c.send("ERR 401 NOT_IN_GROUP")

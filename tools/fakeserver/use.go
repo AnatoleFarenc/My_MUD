@@ -13,7 +13,7 @@ func (c *client) use(query string) {
 		return
 	}
 	if id != "item.health_potion" {
-		c.send("ERR 407 ITEM_NOT_USABLE")
+		c.send("ERR 408 ITEM_NOT_USABLE")
 		return
 	}
 	c.inventory = without(c.inventory, id)

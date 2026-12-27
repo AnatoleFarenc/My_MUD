@@ -91,6 +91,7 @@ type client struct {
 	targetHP  map[string]int // health of the hostile NPCs we fought
 	quests    []string       // ids of the quests we asked for
 	group     *group         // our group, nil when alone (guarded by server.mu)
+	invites   []string       // leaders who invited us (guarded by server.mu)
 }
 
 type server struct {
