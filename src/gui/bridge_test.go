@@ -3,6 +3,7 @@ package gui
 import (
 	"bufio"
 	"context"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -221,5 +222,25 @@ func TestCommandIsChecked(t *testing.T) {
 				t.Fatalf("nothing must reach the server, got %+v", link.sent)
 			}
 		})
+	}
+}
+
+func TestWhatIsEmbedded(t *testing.T) {
+	fs.WalkDir(webFiles, ".", func(path string, d fs.DirEntry, err error) error {
+		t.Logf("embedded: %q dir=%v", path, d.IsDir())
+		return nil
+	})
+}
+
+func TestThePageIsServed(t *testing.T) {
+	h := New(&fakeLink{}).Handler()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "<title>TAP</title>") {
+		t.Fatalf("not the page: %.80s", rec.Body)
 	}
 }

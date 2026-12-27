@@ -1,8 +1,10 @@
 package gui
 
 import (
+	"embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"regexp"
 	"strings"
@@ -11,6 +13,9 @@ import (
 )
 
 var commandName = regexp.MustCompile(`^[A-Z]{1,16}$`)
+
+//go:embed web
+var webFiles embed.FS
 
 const (
 	maxBody   = 4096
@@ -24,9 +29,14 @@ type commandBody struct {
 }
 
 func (b *Bridge) Handler() http.Handler {
+	site, err := fs.Sub(webFiles, "web")
+	if err != nil {
+		panic(err)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /events", b.handleEvents)
 	mux.HandleFunc("POST /command", b.handleCommand)
+	mux.Handle("GET /", http.FileServerFS(site))
 	return mux
 }
 
