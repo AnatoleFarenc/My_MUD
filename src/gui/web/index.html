@@ -1,15 +1,93 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TAP</title>
 <style>
-  body { background: #0b0b0b; color: #d4d4d4; font-family: monospace; margin: 1em; }
-  pre { white-space: pre-wrap; }
-  input { background: #111; color: #d4d4d4; border: 1px solid #3a3a3a; width: 30em; }
+  :root {
+    --bg: #0b0b0b;
+    --line: #3a3a3a;
+    --text: #d4d4d4;
+    --dim: #8a8a8a;
+    --accent: #e0b34a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: monospace;
+    display: grid;
+    grid-template-rows: 5fr 2fr auto;
+    gap: 4px;
+    padding: 4px;
+    }
+  #top {
+    display: grid;
+    grid-template-columns: 3fr 1fr;
+    gap: 4px;
+    min-height: 0;
+  }
+  #bottom {
+    display: grid;
+    grid-template-columns: 7fr 6fr 5fr;
+    gap: 4px;
+    min-height: 0;
+    }
+  #chatcol {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 4px;
+    min-height: 0;
+  }
+  #chatbar {
+    display: grid;
+    grid-template-columns: 8ch 1fr;
+    gap: 4px;
+  }
+  .panel {
+    border: 1px solid var(--line);
+    padding: 6px;
+    overflow: auto;
+    min-height: 0;
+    position: relative;
+  }
+  .panel > h2 {
+    margin: 0 0 6px;
+    font-size: 0.8em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  #help { color: var(--dim); font-size: 0.85em; }
+  pre { margin: 0; white-space: pre-wrap; }
+  input {
+    background: transparent;
+    color: var(--text);
+    border: 0;
+    outline: 0;
+    width: 100%;
+    font-family: inherit;
+  }
 </style>
-<h3>TAP - bridge check (placeholder page)</h3>
-<form id="f"><input id="cmd" placeholder="LOOK, TAKE item.herbs ..." autocomplete="off"></form>
-<pre id="state"></pre>
-<pre id="log"></pre>
+
+<div id="top">
+  <div id="view" class="panel"><h2>View</h2></div>
+  <div id="chatcol">
+    <div id="chat" class="panel"><h2>Chat</h2></div>
+    <div id="chatbar">
+      <div class="panel" id="channel">ROOM</div>
+      <form id="f" class="panel"><input id="cmd" placeholder="LOOK, TAKE item.herbs ..." autocomplete="off"></form>
+    </div>
+  </div>
+</div>
+
+<div id="bottom">
+  <div id="menu" class="panel"><h2>Menu</h2></div>
+  <div id="logp" class="panel"><h2>Log</h2><pre id="log"></pre></div>
+  <div id="info" class="panel"><h2>Info</h2><pre id="state"></pre></div>
+</div>
+
+<div id="help">Space menu (INTERACT)   Tab focus</div>
 <script>
 const log = document.getElementById("log");
 const add = (t) => { log.textContent += t + "\n"; };
