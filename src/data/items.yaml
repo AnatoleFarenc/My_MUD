@@ -3,21 +3,26 @@ items:
     name: "Health Potion"
     description: "A dim vial that restores 30 HP."
     obtainable: true
-    heal: 30
+    target: "player"
+    effect:
+      - hp: 30
 
   item.white_chrysanthemums:
     name: "White Chrysanthemums"
     description: "A fine ornemented sword who the reflection is just unbearable."
     obtainable: true
-    damage: 5
-    target: player
+    target: "player"
+    effect:
+      - hp: -5
+    get: item.red_chrysanthemums
 
   item.red_chrysanthemums:
     name: "Red Chrysanthemums"
     description: "A fine ornemented sword with a bloody blade."
     obtainable: true
-    damage: 30
-    target: monster
+    target: "monster"
+    effect:
+      - hp: -30
 
   item.promise:
     name: "Promise"

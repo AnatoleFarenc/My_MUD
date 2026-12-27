@@ -132,35 +132,57 @@ func Move(conf *Structure.World, player_id string, dir string) string {
 }
 
 func Drop(conf *Structure.World, player_id string, item_name string, n int) string {
-	inventory := conf.List_play[player_id].Inventory.Items
-	room := conf.List_play[player_id].C_room
-	if slices.Contains(slices.Collect(maps.Keys(inventory)), item_name) == false{
+	pl := conf.List_play[player_id]
+	invItem, ok := pl.Inventory.Items[item_name]
+	if !ok {
 		return "The player not had the Item"
 	}
-	pl := conf.List_play[player_id]
-	pl.C_room.N_item += 1
-	conf.List_play[player_id] = pl
-	id_item := fmt.Sprintf("%s_%s_%d", item_name, room.Name, room.N_item)
-	drop := Structure.RoomDrop{
-		Item : inventory[item_name],
-		Count : n,
-		Pos : []float32{conf.List_play[player_id].Pos[0], conf.List_play[player_id].Pos[1]},
+	if n <= 0 || n > invItem.Count {
+		return "Invalid item count"
 	}
-	delete(conf.List_play[player_id].Inventory.Items, item_name)
-	conf.List_play[player_id].C_room.Items[id_item] = drop
+	pl.C_room.N_item += 1
+	id_item := fmt.Sprintf("%s_%s_%d", item_name, pl.C_room.Name, pl.C_room.N_item)
+	dropItem := invItem
+	dropItem.Count = n
+	drop := Structure.RoomDrop{
+		Item:  dropItem,
+		Count: n,
+		Pos:   []float32{pl.Pos[0], pl.Pos[1]},
+	}
+	invItem.Count -= n
+	if invItem.Count <= 0 {
+		delete(pl.Inventory.Items, item_name)
+	} else {
+		pl.Inventory.Items[item_name] = invItem
+	}
+	pl.C_room.Items[id_item] = drop
+	conf.List_play[player_id] = pl
 	return "You droped a object"
 }
 
 func Take(conf *Structure.World, player_id string, item_id string) string {
 	pl := conf.List_play[player_id]
 	item, ok := pl.C_room.Items[item_id]
-	if !ok { return "no object in the room" }
+	if !ok {
+		return "no object in the room"
+	}
 	dx := pl.Pos[0] - item.Pos[0]
 	dy := pl.Pos[1] - item.Pos[1]
-	if  math.Abs(float64(dx)) > 1 ||  math.Abs(float64(dy)) > 1{
+	if math.Abs(float64(dx)) > 1 || math.Abs(float64(dy)) > 1 {
 		return "The player is too far away to pickup the item"
 	}
-	pl.Inventory.Items[item.Item.Name] = item.Item
+	qty := item.Count
+	if qty <= 0 {
+		qty = 1
+	}
+	if existing, exists := pl.Inventory.Items[item.Item.Name]; exists {
+		existing.Count += qty
+		pl.Inventory.Items[item.Item.Name] = existing
+	} else {
+		newItem := item.Item
+		newItem.Count = qty
+		pl.Inventory.Items[item.Item.Name] = newItem
+	}
 	delete(pl.C_room.Items, item_id)
 	conf.List_play[player_id] = pl
 	return "ft"
@@ -176,6 +198,16 @@ func Talk(conf *Structure.World, player_id string, target string) string {
 		return "This npc does not exist"
 	}
 	pl := conf.List_play[player_id]
+	inRoom := false
+	for _, locID := range npc.Loc {
+		if conf.Data_game.Rooms.Rooms[locID] == pl.C_room {
+			inRoom = true
+			break
+		}
+	}
+	if !inRoom {
+		return "This npc is not in your room"
+	}
 	inRange := false
 	for _, pos := range npc.Pos {
 		dx := math.Floor(float64(pl.Pos[0])) - math.Floor(float64(pos[0]))
@@ -209,4 +241,57 @@ func Talk(conf *Structure.World, player_id string, target string) string {
 		return strings.Join(npc.Dialogue["quest_in_progress"], "\n")
 	}
 	return strings.Join(npc.Dialogue["default"], "\n")
+}
+
+func Use(conf *Structure.World, player_id string, item_id string) string {
+	pl := conf.List_play[player_id]
+	item, ok := conf.Data_game.Items.Items[item_id]
+	if !ok {
+		return "This item does not exist"
+	}
+	inv := pl.Inventory.Items
+	invKey := ""
+	b := false
+	for k, it := range inv {
+		if k == item_id || it.Name == item.Name {
+			invKey = k
+			b = true
+			break
+		}
+	}
+	if !b {
+		return "You dont have the item in your inventory"
+	}
+	if item.Target == "player" {
+		for _, eff := range item.Effect {
+			for stat, val := range eff {
+				switch stat {
+				case "hp":
+					pl.Health += val
+				}
+			}
+		}
+
+		used := pl.Inventory.Items[invKey]
+		used.Count--
+		if used.Count <= 0 {
+			delete(pl.Inventory.Items, invKey)
+		} else {
+			pl.Inventory.Items[invKey] = used
+		}
+
+		get := item.Get
+		if strings.Contains(get, "item") {
+			if existing, exists := pl.Inventory.Items[get]; exists {
+				existing.Count++
+				pl.Inventory.Items[get] = existing
+			} else {
+				newItem := conf.Data_game.Items.Items[get]
+				newItem.Count = 1
+				pl.Inventory.Items[get] = newItem
+			}
+		}
+	}
+	conf.List_play[player_id] = pl
+	return ""
 }

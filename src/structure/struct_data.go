@@ -12,12 +12,13 @@ type Items struct {
 }
 
 type Item struct {
-	Name        string `yaml:"name"`
-	Description string `yaml:"description"`
-	Obtainable  bool   `yaml:"obtainable"`
-	Heal        int    `yaml:"heal"`
-	Damage      int    `yaml:"damage"`
-	Target      string `yaml:"target"`
+	Name        string           `yaml:"name"`
+	Description string           `yaml:"description"`
+	Obtainable  bool             `yaml:"obtainable"`
+	Target      string           `yaml:"target,omitempty"`
+	Effect      []map[string]int `yaml:"effect,omitempty"`
+	Get         string           `yaml:"get,omitempty"`
+	Count		int
 }
 
 type ListNpcs struct {
