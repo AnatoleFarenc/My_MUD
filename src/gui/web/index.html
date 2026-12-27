@@ -1,119 +1,25 @@
 <!doctype html>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TAP</title>
-<style>
-  :root {
-    --bg: #0b0b0b;
-    --line: #3a3a3a;
-    --text: #d4d4d4;
-    --dim: #8a8a8a;
-    --accent: #e0b34a;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    height: 100vh;
-    background: var(--bg);
-    color: var(--text);
-    font-family: monospace;
-    display: grid;
-    grid-template-rows: 5fr 2fr auto;
-    gap: 4px;
-    padding: 4px;
-    }
-  #top {
-    display: grid;
-    grid-template-columns: 3fr 1fr;
-    gap: 4px;
-    min-height: 0;
-  }
-  #bottom {
-    display: grid;
-    grid-template-columns: 7fr 6fr 5fr;
-    gap: 4px;
-    min-height: 0;
-    }
-  #chatcol {
-    display: grid;
-    grid-template-rows: 1fr auto;
-    gap: 4px;
-    min-height: 0;
-  }
-  #chatbar {
-    display: grid;
-    grid-template-columns: 8ch 1fr;
-    gap: 4px;
-  }
-  .panel {
-    border: 1px solid var(--line);
-    padding: 6px;
-    overflow: auto;
-    min-height: 0;
-    position: relative;
-  }
-  .panel > h2 {
-    margin: 0 0 6px;
-    font-size: 0.8em;
-    color: var(--accent);
-    text-transform: uppercase;
-  }
-  #help { color: var(--dim); font-size: 0.85em; }
-  pre { margin: 0; white-space: pre-wrap; }
-  input {
-    background: transparent;
-    color: var(--text);
-    border: 0;
-    outline: 0;
-    width: 100%;
-    font-family: inherit;
-  }
-</style>
-
-<div id="top">
-  <div id="view" class="panel"><h2>View</h2></div>
-  <div id="chatcol">
-    <div id="chat" class="panel"><h2>Chat</h2></div>
-    <div id="chatbar">
-      <div class="panel" id="channel">ROOM</div>
-      <form id="f" class="panel"><input id="cmd" placeholder="LOOK, TAKE item.herbs ..." autocomplete="off"></form>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TAP</title>
+    <link rel="stylesheet" href="/style.css">
+    <div id="top">
+    <div id="view" class="panel"><h2>View</h2></div>
+    <div id="chatcol">
+        <div id="chat" class="panel"><h2>Chat</h2></div>
+        <div id="chatbar">
+        <div class="panel" id="channel">ROOM</div>
+        <form id="f" class="panel"><input id="cmd" placeholder="LOOK, TAKE item.herbs ..." autocomplete="off"></form>
+        </div>
     </div>
-  </div>
-</div>
+    </div>
 
-<div id="bottom">
-  <div id="menu" class="panel"><h2>Menu</h2></div>
-  <div id="logp" class="panel"><h2>Log</h2><pre id="log"></pre></div>
-  <div id="info" class="panel"><h2>Info</h2><pre id="state"></pre></div>
-</div>
+    <div id="bottom">
+    <div id="menu" class="panel"><h2>Menu</h2></div>
+    <div id="logp" class="panel"><h2>Log</h2><pre id="log"></pre></div>
+    <div id="info" class="panel"><h2>Info</h2><pre id="info-body"></pre></div>
+    </div>
 
-<div id="help">Space menu (INTERACT)   Tab focus</div>
-<script>
-const log = document.getElementById("log");
-const add = (t) => { log.textContent += t + "\n"; };
-
-const es = new EventSource("/events");
-es.addEventListener("state", e => {
-  document.getElementById("state").textContent = JSON.stringify(JSON.parse(e.data), null, 1);
-});
-es.addEventListener("log", e => {
-  const l = JSON.parse(e.data);
-  add((l.error ? "! " : "") + l.text);
-});
-es.addEventListener("chat", e => {
-  const c = JSON.parse(e.data);
-  add("[" + c.scope + "] " + c.from + ": " + c.text);
-});
-es.addEventListener("ended", e => add("-- " + e.data));
-
-document.getElementById("f").addEventListener("submit", ev => {
-  ev.preventDefault();
-  const [name, ...args] = document.getElementById("cmd").value.trim().split(/\s+/);
-  fetch("/command", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, args }),
-  });
-  document.getElementById("cmd").value = "";
-});
-</script>
+    <div id="help">Space menu (INTERACT)   Tab focus</div>
+    <script src="/app.js"></script>
+</html>
