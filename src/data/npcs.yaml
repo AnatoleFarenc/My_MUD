@@ -1,6 +1,9 @@
 npcs:
   npc.lake_presence:
     name: "Presence of the Lake"
+    natural: true
+    hostile: false
+    maxhp: 100
     loc:
       - "loc.start"
     pos:
@@ -29,7 +32,6 @@ npcs:
     quest_id: "path_of_grief"
     stats:
       hp: 100
-      hostile: false
     dialogue:
       quest_offer:
         - "She is still here... just beneath the surface."
@@ -41,6 +43,9 @@ npcs:
 
   npc.bargainer:
     name: "The Bargainer"
+    natural: true
+    hostile: false
+    maxhp: 50
     loc:
       - "loc.jail"
     pos:
@@ -69,6 +74,9 @@ npcs:
 
   npc.the_lost:
     name: "The Lost One"
+    natural: true
+    hostile: true
+    maxhp: 25
     loc:
       - "loc.alley1"
       - "loc.alley2"
@@ -79,7 +87,6 @@ npcs:
     stats:
       hp: 25
       attack: 5
-      hostile: true
     dialogue:
       default:
         - "Don't look at the blade... don't look at yourself."
@@ -88,6 +95,9 @@ npcs:
 
   npc.blind_rage:
     name: "The Blind Rage"
+    natural: true
+    hostile: true
+    maxhp: 80
     loc: 
       - "loc.wrath_room"
     pos:
@@ -97,7 +107,6 @@ npcs:
     stats:
       hp: 80
       attack: 12
-      hostile: true
     drops:
       - "item.heads_of_wrath"
     dialogue:
@@ -108,6 +117,9 @@ npcs:
 
   npc.ache_of_sadness:
     name: "Ache of Sadness"
+    natural: true
+    hostile: true
+    maxhp: 70
     loc: 
       - "loc.sorrow_room"
     pos:
@@ -117,7 +129,6 @@ npcs:
     stats:
       hp: 70
       attack: 10
-      hostile: true
     drops:
       - "item.heart_of_sorrows"
     dialogue:
@@ -128,6 +139,9 @@ npcs:
 
   npc.her:
     name: "Her"
+    natural: false
+    hostile: true
+    maxhp: 120
     loc:
       - "loc.start"
     pos:
@@ -137,7 +151,6 @@ npcs:
     stats:
       hp: 120
       attack: 15
-      hostile: true
     drops:
       - "item.memory"
     dialogue:
