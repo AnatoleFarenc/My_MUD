@@ -8,6 +8,22 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func GetMonster(rooms Structure.Rooms, npcs Structure.ListNpcs) Structure.Rooms {
+	for k, room := range rooms.Rooms {
+		room.Npcs.Npcs = make(map[string]Structure.Npc)
+		for n, npc := range npcs.Npcs {
+			for _, l := range npc.Loc{
+				if l == k && npc.Natural{
+					npc.Alive = true
+					room.Npcs.Npcs[n] = npc
+					break
+				}
+			}
+		}
+	}
+	return rooms
+}
+
 func GetContent(paths []string, conf *Structure.DataGame) {
 	var raws [][]byte
 	for _, path := range paths {
@@ -32,6 +48,7 @@ func GetContent(paths []string, conf *Structure.DataGame) {
 			log.Fatal(err)
 		}
 	}
+	rooms = GetMonster(rooms, npc)
 	conf.Items = item
 	conf.ListNpcs = npc
 	conf.Quests = quests
