@@ -198,27 +198,8 @@ func Talk(conf *Structure.World, player_id string, target string) string {
 		return "This npc does not exist"
 	}
 	pl := conf.List_play[player_id]
-	inRoom := false
-	for _, locID := range npc.Loc {
-		if conf.Data_game.Rooms.Rooms[locID] == pl.C_room {
-			inRoom = true
-			break
-		}
-	}
-	if !inRoom {
-		return "This npc is not in your room"
-	}
-	inRange := false
-	for _, pos := range npc.Pos {
-		dx := math.Floor(float64(pl.Pos[0])) - math.Floor(float64(pos[0]))
-		dy := math.Floor(float64(pl.Pos[1])) - math.Floor(float64(pos[1]))
-		if math.Abs(dx) <= 1 && math.Abs(dy) <= 1 {
-			inRange = true
-			break
-		}
-	}
-	if !inRange {
-		return "The npc is too far away to talk"
+	if !InRange(conf, pl, npc) {
+		return "You are not in the right place for doing this action"
 	}
 	if npc.Role == "quest_giver" {
 		quest, started := pl.Quest.Quests[npc.QuestID]
@@ -271,7 +252,6 @@ func Use(conf *Structure.World, player_id string, item_id string) string {
 				}
 			}
 		}
-
 		used := pl.Inventory.Items[invKey]
 		used.Count--
 		if used.Count <= 0 {
@@ -279,7 +259,6 @@ func Use(conf *Structure.World, player_id string, item_id string) string {
 		} else {
 			pl.Inventory.Items[invKey] = used
 		}
-
 		get := item.Get
 		if strings.Contains(get, "item") {
 			if existing, exists := pl.Inventory.Items[get]; exists {
@@ -294,4 +273,95 @@ func Use(conf *Structure.World, player_id string, item_id string) string {
 	}
 	conf.List_play[player_id] = pl
 	return ""
+}
+
+func Equip(conf *Structure.World, player_id string, item_id string) string {
+	pl := conf.List_play[player_id]
+	item, ok := conf.Data_game.Items.Items[item_id]
+	if !ok{
+		return "The iten does not exist"
+	}
+	inv := pl.Inventory.Items
+	b := false
+	for k, it := range inv {
+		if k == item_id || it.Name == item.Name {
+			b = true
+			break
+		}
+	}
+	if !b {
+		return "You dont have the item in your inventory"
+	}
+	item = inv[item_id]
+	if !item.Equipable {
+		return "The object is not equipable"
+	}
+	pl.Equip = item
+	pl.Equip.Count = 1
+	if item.Count == 1 {
+		delete(pl.Inventory.Items, item_id)
+	} else {
+		item.Count--
+		pl.Inventory.Items[item_id] = item
+	}
+	conf.List_play[player_id] = pl
+	return "you equiped the item"
+}
+
+func Attack(conf *Structure.World, player_id string, target string) string {
+	pl := conf.List_play[player_id]
+	npc, ok := pl.C_room.Npcs.Npcs[target]
+	if !ok {
+		return "This npc does not exist"
+	}
+	if !InRange(conf, pl, npc) {
+		return "You need to be close to do this action"
+	}
+	if !npc.Alive{
+		return "This npc is already dead leave him alone"
+	}
+	if !npc.Hostile {
+		return "This npc is not hostile, please focus."
+	}
+	damage := pl.Damage
+	if pl.Equip.Name != "" {
+		for _, eff := range pl.Equip.Effect {
+			if val, ok := eff["hp"]; ok {
+				damage += int(math.Abs(float64(val)))
+			}
+		}
+	}
+	if damage >= npc.Stats.Hp {
+		npc.Alive = false
+		npc.Stats.Hp = 0
+		for _, drop := range npc.Drops{
+			pl.C_room.Items[drop] = Structure.RoomDrop{
+			Item: conf.Data_game.Items.Items[drop],
+			Count: 1,
+			Pos: []float32{pl.Pos[0], pl.Pos[1]},
+			}
+		}
+		pl.C_room.Npcs.Npcs[target] = npc
+		conf.List_play[player_id] = pl
+		return "you killed the monster"
+	} else {
+		npc.Stats.Hp -= damage
+		pl.Health -= npc.Stats.Attack
+		if pl.Health <= 0 {
+			pl.C_room.Npcs.Npcs[target] = npc
+			pl.C_room = conf.Data_game.Rooms.Rooms[Constant.Spawn_room]
+			pl.Pos = []float32{Constant.Spawn_pos[0], Constant.Spawn_pos[1]}
+			pl.Health = Constant.Max_health_player
+			conf.List_play[player_id] = pl
+			return "You have been defeated by the monster"
+		} else {
+			pl.C_room.Npcs.Npcs[target] = npc
+		}
+	}
+	conf.List_play[player_id] = pl
+	return "you have attacked the monster"
+}
+
+func Status(conf *Structure.World, player_id string) string {
+	return fmt.Sprintf("[ %d / %d ]", conf.List_play[player_id].Health, Constant.Max_health_player)
 }

@@ -6,6 +6,7 @@ type Player struct{
     C_room *Room
     Equip Item
     Health int
+    Damage int
     Group []Player
     Quest Quests
     Inventory Items

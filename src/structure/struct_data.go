@@ -13,6 +13,7 @@ type Items struct {
 
 type Item struct {
 	Name        string           `yaml:"name"`
+	Equipable	bool			 `yaml:"equipable"`
 	Description string           `yaml:"description"`
 	Obtainable  bool             `yaml:"obtainable"`
 	Target      string           `yaml:"target,omitempty"`
@@ -27,6 +28,9 @@ type ListNpcs struct {
 
 type Npc struct {
 	Name        string               `yaml:"name"`
+	Natural		bool				 `yaml:"natural"`
+	Hostile		bool				 `yaml:"hostile"`
+	Maxhp		int					 `yaml:"maxhp"`
 	Loc         []string             `yaml:"loc"`
 	Pos         [][]float32          `yaml:"pos"`
 	Role        string               `yaml:"role"`
@@ -36,6 +40,7 @@ type Npc struct {
 	Dialogue    map[string][]string  `yaml:"dialogue"`
 	Drops       []string             `yaml:"drops"`
 	Selling     []map[string]Selling `yaml:"selling"`
+	Alive 		bool
 }
 
 type Selling struct {
@@ -43,7 +48,7 @@ type Selling struct {
 }
 
 type Stats struct {
-	HP      int  `yaml:"hp"`
+	Hp      int  `yaml:"hp"`
 	Hostile bool `yaml:"hostile"`
 	Attack  int  `yaml:"attack"`
 }
@@ -88,6 +93,7 @@ type Room struct {
 	Spawns      []Spawn              `yaml:"spawns"`
 	Items       map[string]RoomDrop
 	N_item		int
+	Npcs		ListNpcs
 }
 
 type Spawn struct {

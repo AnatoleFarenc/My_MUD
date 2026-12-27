@@ -26,6 +26,7 @@ func newTestWorld() *Structure.World {
 			{NpcType: "npc.lake_presence", Count: 1},
 		},
 		Items: make(map[string]Structure.RoomDrop),
+		Npcs:  Structure.ListNpcs{Npcs: make(map[string]Structure.Npc)},
 	}
 
 	alleyRoom := &Structure.Room{
@@ -38,7 +39,43 @@ func newTestWorld() *Structure.World {
 			"south": {4.4, 8.4},
 		},
 		Items: make(map[string]Structure.RoomDrop),
+		Npcs:  Structure.ListNpcs{Npcs: make(map[string]Structure.Npc)},
 	}
+
+	lakeNpc := Structure.Npc{
+		Name:    "Presence of the Lake",
+		Natural: true,
+		Hostile: false,
+		Alive:   true,
+		Loc:     []string{"loc.start"},
+		Pos:     [][]float32{{1.0, 3.0}, {4.0, 4.0}},
+		Role:    "quest_giver",
+		QuestID: "quests.path_of_grief",
+		Stats:   Structure.Stats{Hp: 100, Hostile: false, Attack: 0},
+		Dialogue: map[string][]string{
+			"quest_offer":       {"Offer line 1", "Offer line 2"},
+			"quest_in_progress": {"Still waiting."},
+			"quest_complete":    {"Thank you."},
+		},
+	}
+
+	lostNpc := Structure.Npc{
+		Name:    "The Lost One",
+		Natural: true,
+		Hostile: true,
+		Alive:   true,
+		Loc:     []string{"loc.alley1"},
+		Pos:     [][]float32{{2.0, 1.0}},
+		Role:    "enemy",
+		Stats:   Structure.Stats{Hp: 40, Hostile: true, Attack: 10},
+		Drops:   []string{"item.health_potion"},
+		Dialogue: map[string][]string{
+			"default": {"Don't look at yourself."},
+		},
+	}
+
+	startRoom.Npcs.Npcs["npc.lake_presence"] = lakeNpc
+	alleyRoom.Npcs.Npcs["npc.the_lost"] = lostNpc
 
 	return &Structure.World{
 		Data_game: Structure.DataGame{
@@ -46,6 +83,7 @@ func newTestWorld() *Structure.World {
 				Items: map[string]Structure.Item{
 					"item.health_potion": {
 						Name:        "Health Potion",
+						Equipable:   false,
 						Description: "Restores 30 HP.",
 						Obtainable:  true,
 						Target:      "player",
@@ -53,6 +91,7 @@ func newTestWorld() *Structure.World {
 					},
 					"item.white_chrysanthemums": {
 						Name:        "White Chrysanthemums",
+						Equipable:   false,
 						Description: "A fine sword.",
 						Obtainable:  true,
 						Target:      "player",
@@ -61,6 +100,7 @@ func newTestWorld() *Structure.World {
 					},
 					"item.red_chrysanthemums": {
 						Name:        "Red Chrysanthemums",
+						Equipable:   true,
 						Description: "A bloody blade.",
 						Obtainable:  true,
 						Target:      "monster",
@@ -70,27 +110,8 @@ func newTestWorld() *Structure.World {
 			},
 			ListNpcs: Structure.ListNpcs{
 				Npcs: map[string]Structure.Npc{
-					"npc.lake_presence": {
-						Name:    "Presence of the Lake",
-						Loc:     []string{"loc.start"},
-						Pos:     [][]float32{{1.0, 3.0}, {4.0, 4.0}},
-						Role:    "quest_giver",
-						QuestID: "quests.path_of_grief",
-						Dialogue: map[string][]string{
-							"quest_offer":       {"Offer line 1", "Offer line 2"},
-							"quest_in_progress": {"Still waiting."},
-							"quest_complete":    {"Thank you."},
-						},
-					},
-					"npc.the_lost": {
-						Name: "The Lost One",
-						Loc:  []string{"loc.alley1"},
-						Pos:  [][]float32{{2.0, 1.0}},
-						Role: "enemy",
-						Dialogue: map[string][]string{
-							"default": {"Don't look at yourself."},
-						},
-					},
+					"npc.lake_presence": lakeNpc,
+					"npc.the_lost":      lostNpc,
 				},
 			},
 			Quests: Structure.Quests{
@@ -442,14 +463,14 @@ func TestTalk(t *testing.T) {
 	}
 
 	// NPC in another room
-	if got := commands.Talk(w, "p1", "npc.the_lost"); got != "This npc is not in your room" {
+	if got := commands.Talk(w, "p1", "npc.the_lost"); got != "You are not in the right place for doing this action" {
 		t.Errorf("unexpected response for npc in other room: %q", got)
 	}
 
 	// NPC in same room, but too far
 	w.List_play["p1"].Pos[0] = 10.0
 	w.List_play["p1"].Pos[1] = 10.0
-	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "The npc is too far away to talk" {
+	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "You are not in the right place for doing this action" {
 		t.Errorf("unexpected response when too far: %q", got)
 	}
 
@@ -543,5 +564,142 @@ func TestUse(t *testing.T) {
 	}
 	if w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"].Count != 2 {
 		t.Errorf("expected red sword count stacked to 2, got %d", w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"].Count)
+	}
+}
+
+func TestEquip(t *testing.T) {
+	w := newTestWorld()
+	commands.Add_player(w, "p1", "Alice")
+
+	// Non-existent item
+	if got := commands.Equip(w, "p1", "item.nope"); got != "The iten does not exist" {
+		t.Errorf("unexpected message for unknown item: %q", got)
+	}
+
+	// Item not in inventory
+	if got := commands.Equip(w, "p1", "item.red_chrysanthemums"); got != "You dont have the item in your inventory" {
+		t.Errorf("unexpected message when not in inventory: %q", got)
+	}
+
+	// Non-equipable item
+	potion := w.Data_game.Items.Items["item.health_potion"]
+	potion.Count = 1
+	w.List_play["p1"].Inventory.Items["item.health_potion"] = potion
+	if got := commands.Equip(w, "p1", "item.health_potion"); got != "The object is not equipable" {
+		t.Errorf("unexpected message for non-equipable item: %q", got)
+	}
+
+	// Equipable item with Count == 1 -> equipped and removed from inventory
+	sword := w.Data_game.Items.Items["item.red_chrysanthemums"]
+	sword.Count = 1
+	w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"] = sword
+	if got := commands.Equip(w, "p1", "item.red_chrysanthemums"); got != "you equiped the item" {
+		t.Fatalf("expected equip success, got %q", got)
+	}
+	if w.List_play["p1"].Equip.Name != "Red Chrysanthemums" || w.List_play["p1"].Equip.Count != 1 {
+		t.Errorf("expected Red Chrysanthemums equipped with count 1, got %+v", w.List_play["p1"].Equip)
+	}
+	if _, exists := w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"]; exists {
+		t.Error("expected equipped item to be removed from inventory when count was 1")
+	}
+
+	// Equipable item with Count == 2 -> equipped and remaining count decremented to 1
+	sword2 := w.Data_game.Items.Items["item.red_chrysanthemums"]
+	sword2.Count = 2
+	w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"] = sword2
+	if got := commands.Equip(w, "p1", "item.red_chrysanthemums"); got != "you equiped the item" {
+		t.Fatalf("expected equip success, got %q", got)
+	}
+	if got := w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"].Count; got != 1 {
+		t.Errorf("expected remaining sword count 1 in inventory, got %d", got)
+	}
+}
+
+func TestAttack(t *testing.T) {
+	w := newTestWorld()
+	commands.Add_player(w, "p1", "Alice")
+
+	// Unknown NPC in current room
+	if got := commands.Attack(w, "p1", "npc.unknown"); got != "This npc does not exist" {
+		t.Errorf("unexpected response for unknown npc: %q", got)
+	}
+
+	// Out of range (player at [1.4, 4.4], move far away from npc.lake_presence)
+	w.List_play["p1"].Pos[0] = 10.0
+	w.List_play["p1"].Pos[1] = 10.0
+	if got := commands.Attack(w, "p1", "npc.lake_presence"); got != "You need to be close to do this action" {
+		t.Errorf("unexpected response when out of range: %q", got)
+	}
+
+	// Non-hostile NPC in range
+	w.List_play["p1"].Pos[0] = 1.4
+	w.List_play["p1"].Pos[1] = 4.4
+	if got := commands.Attack(w, "p1", "npc.lake_presence"); got != "This npc is not hostile, please focus." {
+		t.Errorf("unexpected response for non-hostile npc: %q", got)
+	}
+
+	// Move to loc.alley1 at [2.4, 1.4], right next to hostile npc.the_lost ([2.0, 1.0], HP 40, Attack 10)
+	commands.Move(w, "p1", "north")
+	pl := w.List_play["p1"]
+	pl.Damage = 15
+	w.List_play["p1"] = pl
+
+	// Non-lethal hit: monster takes 15 (40 -> 25), player takes 10 (100 -> 90)
+	if got := commands.Attack(w, "p1", "npc.the_lost"); got != "you have attacked the monster" {
+		t.Fatalf("expected normal attack response, got %q", got)
+	}
+	if hp := w.Data_game.Rooms.Rooms["loc.alley1"].Npcs.Npcs["npc.the_lost"].Stats.Hp; hp != 25 {
+		t.Errorf("expected monster HP 25, got %d", hp)
+	}
+	if hp := w.List_play["p1"].Health; hp != 90 {
+		t.Errorf("expected player health 90, got %d", hp)
+	}
+
+	// Equip Red Chrysanthemums (+30 dmg -> total 45 >= 25) -> kills monster and spawns drop
+	sword := w.Data_game.Items.Items["item.red_chrysanthemums"]
+	sword.Count = 1
+	w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"] = sword
+	commands.Equip(w, "p1", "item.red_chrysanthemums")
+
+	if got := commands.Attack(w, "p1", "npc.the_lost"); got != "you killed the monster" {
+		t.Fatalf("expected kill response, got %q", got)
+	}
+	deadNpc := w.Data_game.Rooms.Rooms["loc.alley1"].Npcs.Npcs["npc.the_lost"]
+	if deadNpc.Alive || deadNpc.Stats.Hp != 0 {
+		t.Errorf("expected dead monster with 0 HP, got alive=%v hp=%d", deadNpc.Alive, deadNpc.Stats.Hp)
+	}
+	if _, dropped := w.Data_game.Rooms.Rooms["loc.alley1"].Items["item.health_potion"]; !dropped {
+		t.Error("expected monster drop item.health_potion in room items")
+	}
+
+	// Attacking already-dead monster
+	if got := commands.Attack(w, "p1", "npc.the_lost"); got != "This npc is already dead leave him alone" {
+		t.Errorf("expected already dead message, got %q", got)
+	}
+
+	// Player defeated by monster -> respawns in spawn room with full health
+	w2 := newTestWorld()
+	commands.Add_player(w2, "p2", "Bob")
+	commands.Move(w2, "p2", "north")
+	p2 := w2.List_play["p2"]
+	p2.Damage = 5
+	p2.Health = 5 // monster attack is 10 -> fatal
+	w2.List_play["p2"] = p2
+
+	if got := commands.Attack(w2, "p2", "npc.the_lost"); got != "You have been defeated by the monster" {
+		t.Fatalf("expected defeated message, got %q", got)
+	}
+	p2After := w2.List_play["p2"]
+	if p2After.C_room != w2.Data_game.Rooms.Rooms[Constant.Spawn_room] {
+		t.Error("expected player to respawn in spawn room")
+	}
+	if p2After.Health != Constant.Max_health_player {
+		t.Errorf("expected full health %d after respawn, got %d", Constant.Max_health_player, p2After.Health)
+	}
+	if p2After.Pos[0] != Constant.Spawn_pos[0] || p2After.Pos[1] != Constant.Spawn_pos[1] {
+		t.Errorf("expected spawn pos %v, got %v", Constant.Spawn_pos, p2After.Pos)
+	}
+	if hp := w2.Data_game.Rooms.Rooms["loc.alley1"].Npcs.Npcs["npc.the_lost"].Stats.Hp; hp != 35 {
+		t.Errorf("expected monster HP saved as 35 before respawn, got %d", hp)
 	}
 }
