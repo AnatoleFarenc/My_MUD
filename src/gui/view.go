@@ -22,6 +22,17 @@ type roomView struct {
 	NPCs        []string          `json:"npcs"`
 }
 
+type logLine struct {
+	Text  string `json:"text"`
+	Error bool   `json:"error"`
+}
+
+type chatLine struct {
+	Scope string `json:"scope"`
+	From  string `json:"from"`
+	Text  string `json:"text"`
+}
+
 func list(s []string) []string {
 	if s == nil {
 		return []string{}

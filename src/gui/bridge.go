@@ -3,13 +3,19 @@ package gui
 import (
 	"encoding/json"
 	"sync"
+	"time"
 
 	"tap/src/world"
 )
 
+const (
+	statusEvery     = 2 * time.Second
+	combatCondition = "combat"
+)
+
 type Link interface {
 	Send(world.Request)
-	Event() <-chan world.Event
+	Events() <-chan world.Event
 	Close() error
 }
 
@@ -67,4 +73,59 @@ func (b *Bridge) publish(kind string, payload any) {
 			close(ch)
 		}
 	}
+}
+
+func (b *Bridge) handle(ev world.Event) {
+	switch e := ev.(type) {
+	case world.Notice:
+		b.publish("log", logLine{Text: e.Text, Error: e.Error})
+		return
+	case world.Chat:
+		b.publish("chat", chatLine{Scope: e.Scope, From: e.From, Text: e.Text})
+		return
+	case world.SessionEnded:
+		b.publish("ended", "bye")
+		return
+	}
+
+	b.mu.Lock()
+	b.state.Apply(ev)
+	b.mu.Unlock()
+	b.publish("state", b.snapshot())
+
+	switch ev.(type) {
+	case world.RoomChanged:
+		b.link.Send(world.Request{Name: "LOOK"})
+	case world.ItemUsed:
+		b.link.Send(world.Request{Name: "INVENTORY", Silent: true})
+		b.link.Send(world.Request{Name: "STATUS", Silent: true})
+	}
+}
+
+func (b *Bridge) Run() {
+	for _, name := range []string{"LOOK", "INVENTORY", "STATUS", "WHO"} {
+		b.link.Send(world.Request{Name: name})
+	}
+	tick := time.NewTicker(statusEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case ev, ok := <-b.link.Events():
+			if !ok {
+				b.publish("ended", "connection closed")
+				return
+			}
+			b.handle(ev)
+		case <-tick.C:
+			if b.inCombat() {
+				b.link.Send(world.Request{Name: "STATUS", Silent: true})
+			}
+		}
+	}
+}
+
+func (b *Bridge) inCombat() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.state.Condition == combatCondition
 }

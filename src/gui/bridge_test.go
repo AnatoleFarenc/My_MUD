@@ -1,11 +1,33 @@
 package gui
 
 import (
+	"bufio"
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"tap/src/world"
 )
+
+type fakeLink struct {
+	mu     sync.Mutex
+	sent   []world.Request
+	events chan world.Event
+}
+
+func (f *fakeLink) Events() <-chan world.Event { return f.events }
+
+func (f *fakeLink) Send(r world.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, r)
+}
+func (f *fakeLink) Close() error { return nil }
 
 func TestSlowBrowserIsDropped(t *testing.T) {
 	b := New(nil)
@@ -41,5 +63,163 @@ func TestSnapshotCopiesTheState(t *testing.T) {
 	}
 	if v.Room.Players == nil || v.Inventory == nil || v.Members == nil {
 		t.Error("empty lists must be [] and not nil")
+	}
+}
+
+func TestEventsTriggerTheFollowUpRequests(t *testing.T) {
+	link := &fakeLink{}
+	b := New(link)
+
+	b.handle(world.RoomChanged{ID: "loc.square"})
+	b.handle(world.ItemUsed{ID: "item.health_potion"})
+
+	want := []world.Request{
+		{Name: "LOOK"},
+		{Name: "INVENTORY", Silent: true},
+		{Name: "STATUS", Silent: true},
+	}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %+v, want %+v", link.sent, want)
+	}
+}
+
+func TestNoticeGoesToTheLogNotToTheState(t *testing.T) {
+	b := New(&fakeLink{})
+	ch, unsubscribe := b.subscribe()
+	defer unsubscribe()
+
+	b.handle(world.Notice{Text: "hello", Error: true})
+
+	msg := <-ch
+	if msg.Kind != "log" || string(msg.Data) != `{"text":"hello","error":true}` {
+		t.Fatalf("got %s %s", msg.Kind, msg.Data)
+	}
+}
+
+func TestRunAsksForTheInitialStateAndStopsWhenTheLinkCloses(t *testing.T) {
+	link := &fakeLink{events: make(chan world.Event)}
+	b := New(link)
+	ch, unsubscribe := b.subscribe()
+	defer unsubscribe()
+
+	done := make(chan struct{})
+	go func() {
+		b.Run()
+		close(done)
+	}()
+
+	link.events <- world.Notice{Text: "hi"}
+	close(link.events)
+	<-done
+
+	want := []world.Request{{Name: "LOOK"}, {Name: "INVENTORY"}, {Name: "STATUS"}, {Name: "WHO"}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %+v, want %+v", link.sent, want)
+	}
+	if msg := <-ch; msg.Kind != "log" {
+		t.Fatalf("first message %q, want log", msg.Kind)
+	}
+	if msg := <-ch; msg.Kind != "ended" {
+		t.Fatalf("second message %q, want ended", msg.Kind)
+	}
+}
+
+func TestStreamStartsWithASnapshotThenFollows(t *testing.T) {
+	b := New(&fakeLink{})
+	srv := httptest.NewServer(b.Handler())
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+"/events", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("content type %q", ct)
+	}
+
+	sc := bufio.NewScanner(resp.Body)
+	next := func() string {
+		for sc.Scan() {
+			line := sc.Text()
+			if strings.HasPrefix(line, "event:") || strings.HasPrefix(line, "data:") {
+				return line
+			}
+		}
+		t.Fatal("stream ended")
+		return ""
+	}
+	if got := next(); got != "event: state" {
+		t.Fatalf("first event %q", got)
+	}
+	next() // the data of the snapshot
+
+	b.handle(world.Notice{Text: "hello", Error: true})
+	if got := next(); got != "event: log" {
+		t.Fatalf("second event %q", got)
+	}
+	if got := next(); got != `data: {"text":"hello","error":true}` {
+		t.Fatalf("log data %q", got)
+	}
+}
+
+func post(h http.Handler, contentType, origin, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", "/command", strings.NewReader(body))
+	req.Host = "127.0.0.1:8080"
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestCommandIsSentToTheLink(t *testing.T) {
+	link := &fakeLink{}
+	h := New(link).Handler()
+
+	rec := post(h, "application/json", "http://127.0.0.1:8080", `{"name":"take","args":["item.herbs"]}`)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body)
+	}
+	want := []world.Request{{Name: "TAKE", Args: []string{"item.herbs"}}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %+v, want %+v", link.sent, want)
+	}
+}
+
+func TestCommandIsChecked(t *testing.T) {
+	cases := []struct {
+		name        string
+		contentType string
+		origin      string
+		body        string
+		code        int
+	}{
+		{"not json", "text/plain", "", `{"name":"LOOK"}`, http.StatusUnsupportedMediaType},
+		{"foreign origin", "application/json", "http://evil.example", `{"name":"LOOK"}`, http.StatusForbidden},
+		{"broken json", "application/json", "", `{"name":`, http.StatusBadRequest},
+		{"bad name", "application/json", "", `{"name":"LOOK\nQUIT"}`, http.StatusBadRequest},
+		{"empty name", "application/json", "", `{"name":""}`, http.StatusBadRequest},
+		{"too many args", "application/json", "", `{"name":"CHAT","args":["1","2","3","4","5","6","7","8","9"]}`, http.StatusBadRequest},
+		{"huge argument", "application/json", "", `{"name":"CHAT","args":["` + strings.Repeat("a", 300) + `"]}`, http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			link := &fakeLink{}
+			rec := post(New(link).Handler(), tc.contentType, tc.origin, tc.body)
+			if rec.Code != tc.code {
+				t.Fatalf("status %d, want %d", rec.Code, tc.code)
+			}
+			if len(link.sent) != 0 {
+				t.Fatalf("nothing must reach the server, got %+v", link.sent)
+			}
+		})
 	}
 }
