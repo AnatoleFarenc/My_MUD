@@ -42,6 +42,9 @@ var (
 	ErrAlreadyAuth        = &ProtoError{400, "ALREADY_AUTHENTICATED"}
 	ErrNotInGroup         = &ProtoError{401, "NOT_IN_GROUP"}
 	ErrAlreadyInGroup     = &ProtoError{402, "ALREADY_IN_GROUP"}
+	ErrNotInvited         = &ProtoError{403, "NOT_INVITED"}
+	ErrPlayerNotFound     = &ProtoError{404, "PLAYER_NOT_FOUND"}
+	ErrGroupNotFound      = &ProtoError{404, "GROUP_NOT_FOUND"}
 	ErrItemNotFound       = &ProtoError{404, "ITEM_NOT_FOUND"}
 	ErrItemNotInInventory = &ProtoError{404, "ITEM_NOT_IN_INVENTORY"}
 	ErrNPCNotFound        = &ProtoError{404, "NPC_NOT_FOUND"}

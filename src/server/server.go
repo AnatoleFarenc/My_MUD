@@ -8,6 +8,7 @@ import (
 	"net"
 	"strings"
 	"sync"
+	"time"
 )
 
 const DefaultAddr = ":4242"
@@ -17,11 +18,15 @@ type Server struct {
 	world World
 	log   *Logger
 
-	mu      sync.Mutex
-	clients map[*client]struct{}
-	byName  map[string]*client
-	ln      net.Listener
-	closed  bool
+	mu          sync.Mutex
+	clients     map[*client]struct{}
+	byName      map[string]*client
+	groups      map[string]*group
+	nextGroupID int
+	limits      RateLimits
+	ipLimiters  map[string]*tokenBucket
+	ln          net.Listener
+	closed      bool
 
 	wg sync.WaitGroup
 }
@@ -31,10 +36,13 @@ func NewServer(world World, log *Logger) *Server {
 		log = NewLogger(nil, nil)
 	}
 	return &Server{
-		world:   world,
-		log:     log,
-		clients: make(map[*client]struct{}),
-		byName:  make(map[string]*client),
+		world:      world,
+		log:        log,
+		clients:    make(map[*client]struct{}),
+		byName:     make(map[string]*client),
+		groups:     make(map[string]*group),
+		limits:     DefaultRateLimits(),
+		ipLimiters: make(map[string]*tokenBucket),
 	}
 }
 
@@ -106,14 +114,21 @@ func (s *Server) Close() error {
 }
 
 func (s *Server) handleConn(conn net.Conn) {
-	c := newClient(conn)
-
+	now := time.Now()
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		c.close()
+		_ = conn.Close()
 		return
 	}
+	if !s.allowConnLocked(conn.RemoteAddr().String(), now) {
+		s.mu.Unlock()
+		_ = conn.SetWriteDeadline(now.Add(100 * time.Millisecond))
+		_, _ = io.WriteString(conn, ErrRateLimited.Line())
+		_ = conn.Close()
+		return
+	}
+	c := newClient(conn, s.limits, now)
 	s.clients[c] = struct{}{}
 	s.mu.Unlock()
 
@@ -141,13 +156,13 @@ func (s *Server) handleConn(conn net.Conn) {
 			return
 		}
 		if tooLong {
-			s.sendErr(c, "", ErrLineTooLong)
+			s.handleParseErr(c, ErrLineTooLong)
 			continue
 		}
 
 		cmd, perr := ParseLine(raw)
 		if perr != nil {
-			s.sendErr(c, "", perr)
+			s.handleParseErr(c, perr)
 			continue
 		}
 		if s.dispatch(c, cmd) {
@@ -164,16 +179,35 @@ func (s *Server) dispatch(c *client, cmd Command) (quit bool) {
 	defer s.mu.Unlock()
 
 	player := c.username
-	// shortcut: WALK skips per-frame INFO logging and flood-limiting until #36 adds aggregated walk metrics.
-	if cmd.Name != "WALK" {
-		s.log.Command(c.ip, player, cmd.Name, cmd.Args)
-	}
+	now := time.Now()
 
+	// QUIT is never rate-limited so clients can always disconnect cleanly.
 	if cmd.Name == "QUIT" {
+		s.log.Command(c.ip, player, cmd.Name, cmd.Args)
 		s.removeClientLocked(c, "quit")
 		s.log.ResponseOK(c.ip, player, "QUIT", "bye")
 		return true
 	}
+
+	if cmd.Name == "WALK" {
+		if player == "" {
+			if !s.allowCmdLocked(c, cmd.Name, now) {
+				return false
+			}
+			s.sendErrLocked(c, cmd.Name, ErrNotAuthenticated)
+			return false
+		}
+		if !s.allowWalkLocked(c, now) {
+			return false
+		}
+		s.dispatchWorldLocked(c, cmd)
+		return false
+	}
+
+	if !s.allowCmdLocked(c, cmd.Name, now) {
+		return false
+	}
+	s.log.Command(c.ip, player, cmd.Name, cmd.Args)
 
 	if player == "" {
 		if cmd.Name != "CONNECT" {
@@ -187,7 +221,13 @@ func (s *Server) dispatch(c *client, cmd Command) (quit bool) {
 	switch cmd.Name {
 	case "CONNECT":
 		s.sendErrLocked(c, cmd.Name, ErrAlreadyAuth)
-	case "LOOK", "MOVE", "WALK", "TAKE", "DROP", "INVENTORY", "TALK":
+	case "WHO":
+		s.handleWhoLocked(c, cmd.Args)
+	case "CHAT":
+		s.handleChatLocked(c, cmd.Args)
+	case "GROUP":
+		s.handleGroupLocked(c, cmd.Args)
+	case "LOOK", "MOVE", "TAKE", "DROP", "INVENTORY", "TALK":
 		s.dispatchWorldLocked(c, cmd)
 	default:
 		s.sendErrLocked(c, cmd.Name, ErrInvalidCommand)
@@ -239,6 +279,7 @@ func (s *Server) removeClientLocked(c *client, reason string) {
 	room := c.room
 	if username != "" {
 		delete(s.byName, username)
+		s.cleanupPlayerGroupsLocked(c, username)
 		if s.world != nil {
 			lastRoom, dropped := s.world.RemovePlayer(username)
 			if lastRoom != "" {
@@ -253,7 +294,17 @@ func (s *Server) removeClientLocked(c *client, reason string) {
 		}
 		s.broadcastStatsLocked()
 	}
+	s.flushAbuseLogsLocked(c, username)
 	s.log.Disconnect(c.ip, username, reason)
+}
+
+func (s *Server) handleParseErr(c *client, perr *ProtoError) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.allowCmdLocked(c, "INVALID", time.Now()) {
+		return
+	}
+	s.sendErrLocked(c, "", perr)
 }
 
 func (s *Server) sendErr(c *client, cmd string, perr *ProtoError) {
@@ -275,11 +326,14 @@ func (s *Server) broadcastRoomLocked(roomID string, exclude *client, line string
 	}
 }
 
-func (s *Server) broadcastStatsLocked() {
-	line := FormatEvt("STATS", fmt.Sprintf("players=%d", len(s.byName)))
+func (s *Server) broadcastAllAuthLocked(line string) {
 	for c := range s.clients {
 		if c.username != "" {
 			c.enqueue(line)
 		}
 	}
+}
+
+func (s *Server) broadcastStatsLocked() {
+	s.broadcastAllAuthLocked(FormatEvt("STATS", fmt.Sprintf("players=%d", len(s.byName))))
 }

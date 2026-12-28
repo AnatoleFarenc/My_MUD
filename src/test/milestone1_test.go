@@ -2,6 +2,8 @@ package server_test
 
 import (
 	"encoding/json"
+	"io"
+	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -101,8 +103,20 @@ func TestWalkBroadcastCorrectionAndNoReply(t *testing.T) {
 }
 
 func TestStalledClientDoesNotBlockBroadcast(t *testing.T) {
-	addr, _, _, cleanup := startTestServer(t)
-	defer cleanup()
+	srv := server.NewServer(server.NewTestWorld(), server.NewLogger(io.Discard, io.Discard))
+	// Disable rate limiting here so this test specifically exercises send-queue overflow handling.
+	srv.SetRateLimits(server.RateLimits{})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- srv.Serve(ln) }()
+	defer func() {
+		_ = srv.Close()
+		<-done
+	}()
+	addr := ln.Addr().String()
 
 	alice := connectClient(t, addr, "alice")
 	stalled := connectClient(t, addr, "stalled")

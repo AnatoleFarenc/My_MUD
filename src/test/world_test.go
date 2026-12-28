@@ -2,8 +2,8 @@ package server_test
 
 import (
 	"slices"
-	"testing"
 	"tap/src/server"
+	"testing"
 )
 
 func TestWorldLifecycleAndItems(t *testing.T) {

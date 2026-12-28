@@ -10,6 +10,46 @@ import (
 
 var singleLineReplacer = strings.NewReplacer("\r", " ", "\n", " ")
 
+func (s *Server) handleWhoLocked(c *client, args string) {
+	if args != "" {
+		s.sendErrLocked(c, "WHO", ErrBadRequest)
+		return
+	}
+	payload := fmt.Sprintf("players=%d", len(s.byName))
+	s.log.ResponseOK(c.ip, c.username, "WHO", payload)
+	c.enqueue(FormatOK(payload))
+}
+
+func (s *Server) handleChatLocked(c *client, args string) {
+	scopeRaw, msg, ok := strings.Cut(args, " ")
+	msg = strings.TrimLeft(msg, " ")
+	if !ok || msg == "" {
+		s.sendErrLocked(c, "CHAT", ErrBadRequest)
+		return
+	}
+	scope := strings.ToUpper(scopeRaw)
+	switch scope {
+	case "GLOBAL":
+		s.log.ResponseOK(c.ip, c.username, "CHAT", "GLOBAL")
+		c.enqueue(FormatOK(""))
+		s.broadcastAllAuthLocked(FormatEvt("GLOBAL", "CHAT", c.username, msg))
+	case "ROOM":
+		s.log.ResponseOK(c.ip, c.username, "CHAT", "ROOM")
+		c.enqueue(FormatOK(""))
+		s.broadcastRoomLocked(c.room, nil, FormatEvt("ROOM", "CHAT", c.username, msg))
+	case "GROUP":
+		if c.group == nil {
+			s.sendErrLocked(c, "CHAT", ErrNotInGroup)
+			return
+		}
+		s.log.ResponseOK(c.ip, c.username, "CHAT", "GROUP")
+		c.enqueue(FormatOK(""))
+		s.broadcastGroupLocked(c.group, FormatEvt("GROUP", "CHAT", c.username, msg))
+	default:
+		s.sendErrLocked(c, "CHAT", ErrBadRequest)
+	}
+}
+
 func (s *Server) dispatchWorldLocked(c *client, cmd Command) {
 	if s.world == nil {
 		s.sendErrLocked(c, cmd.Name, ErrBadRequest)

@@ -166,8 +166,8 @@ func TestAbruptDisconnectBroadcastAndReuseUsername(t *testing.T) {
 	bob := dialTestClient(t, addr)
 	_ = bob.readLine()
 	bob.send("CONNECT bob\n")
-	_ = bob.readLine() // OK connected
-	_ = bob.readLine() // EVT STATS
+	_ = bob.readLine()   // OK connected
+	_ = bob.readLine()   // EVT STATS
 	_ = alice.readLine() // ENTER bob
 	_ = alice.readLine() // STATS 2
 
