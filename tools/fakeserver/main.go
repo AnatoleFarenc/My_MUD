@@ -92,6 +92,8 @@ type client struct {
 	quests    []string       // ids of the quests we asked for
 	group     *group         // our group, nil when alone (guarded by server.mu)
 	invites   []string       // leaders who invited us (guarded by server.mu)
+	x, y      float64        // where we stand, known once we sent a WALK (guarded by server.mu)
+	placed    bool           // whether x and y are known (guarded by server.mu)
 }
 
 type server struct {
@@ -99,7 +101,8 @@ type server struct {
 	clients map[*client]bool
 	groups  map[string]*group
 	echo    bool
-	ghost   string // name of a fake player standing in the bakery, "" for none
+	ghost   string     // name of a fake player standing in the bakery, "" for none
+	ghostAt [2]float64 // where the ghost stands, in the bakery
 }
 
 func (c *client) send(line string) {
@@ -186,6 +189,7 @@ func (c *client) handle(line string) (quit bool) {
 			Room:    lookRoom{r.ID, r.Name, r.Description, r.Exits},
 			Players: nonNil(append(slices.Clone(r.Players), c.srv.othersIn(c.room, c)...)), Items: nonNil(r.Items), NPCs: nonNil(r.NPCs),
 		}))
+		c.sendPositions()
 	case "MOVE":
 		next, ok := r.Exits[strings.ToLower(strings.TrimSpace(args))]
 		if !ok {
@@ -195,6 +199,7 @@ func (c *client) handle(line string) (quit bool) {
 		c.srv.tellRoom(c.room, c, "EVT ROOM PRESENCE LEAVE "+c.name)
 		c.srv.mu.Lock() // other connections read our room
 		c.room = next
+		c.placed = false // we are somewhere else now
 		c.srv.mu.Unlock()
 		c.send("OK room=" + next)
 		c.srv.tellRoom(next, c, "EVT ROOM PRESENCE ENTER "+c.name)
@@ -252,7 +257,9 @@ func (c *client) handle(line string) (quit bool) {
 		c.send("OK")
 		c.srv.chat(c, scope, text)
 	case "WALK":
-		// No reply: the position corrections, if any, are events.
+		// No reply: the position corrections, if any, are events. The others
+		// in the room are told where we are.
+		c.walk(args)
 	case "QUIT":
 		c.send("OK bye")
 		return true
@@ -412,6 +419,7 @@ func (s *server) serve(conn net.Conn) {
 func main() {
 	addr := flag.String("addr", ":4242", "listen address")
 	ghost := flag.String("ghost", "ghost", "name of a fake player standing in the bakery (empty for none)")
+	ghostAt := flag.String("ghostat", "4.5,5.5", "x,y of the ghost in the bakery (the default is in the donjon corridor)")
 	echo := flag.Bool("echo", true, "send our own CHAT messages back to their sender as events")
 	flag.Parse()
 
@@ -419,7 +427,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	s := &server{clients: map[*client]bool{}, groups: map[string]*group{}, echo: *echo, ghost: *ghost}
+	s := &server{clients: map[*client]bool{}, groups: map[string]*group{}, echo: *echo, ghost: *ghost, ghostAt: parsePair(*ghostAt)}
 	log.Printf("fake TAP server on %s (type EVT lines here to push them to the clients)", ln.Addr())
 
 	go func() {
