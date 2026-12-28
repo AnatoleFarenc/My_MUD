@@ -90,6 +90,8 @@ es.addEventListener("chat", e => {
 
 es.addEventListener("ended", e => addLine("logp", "-- " + e.data, "error"));
 
+es.addEventListener("view", refreshView);
+
 function showChannel() {
   channelButton.textContent = channel;
 }

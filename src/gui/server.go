@@ -38,6 +38,7 @@ func (b *Bridge) Handler() http.Handler {
 	mux.HandleFunc("POST /command", b.handleCommand)
 	mux.Handle("GET /", http.FileServerFS(site))
 	mux.HandleFunc("GET /frame.png", b.handleFrame)
+	mux.HandleFunc("POST /action", b.handleAction)
 
 	return mux
 }
@@ -77,12 +78,7 @@ func writeEvent(w http.ResponseWriter, m message) {
 }
 
 func (b *Bridge) handleCommand(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Content-Type") != "application/json" {
-		http.Error(w, "json only", http.StatusUnsupportedMediaType)
-		return
-	}
-	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
-		http.Error(w, "foreign origin", http.StatusForbidden)
+	if !checkPost(w, r) {
 		return
 	}
 	var body commandBody
@@ -104,4 +100,16 @@ func (b *Bridge) handleCommand(w http.ResponseWriter, r *http.Request) {
 	}
 	b.send(world.Request{Name: name, Args: body.Args})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func checkPost(w http.ResponseWriter, r *http.Request) bool {
+	if r.Header.Get("Content-Type") != "application/json" {
+		http.Error(w, "json only", http.StatusUnsupportedMediaType)
+		return false
+	}
+	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+		http.Error(w, "foreign origin", http.StatusForbidden)
+		return false
+	}
+	return true
 }

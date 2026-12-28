@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"strings"
 	"testing"
+	"reflect"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -122,5 +123,74 @@ func TestSceneStartPutsUsWhereTheSceneSays(t *testing.T) {
 	b := New(&fakeLink{}).WithScene(&fakeScene{})
 	if b.state.Self.X != 3 || b.state.Self.Y != 4 {
 		t.Fatalf("self at %v", b.state.Self)
+	}
+}
+
+func TestWalkMovesUsAndAsksTheServer(t *testing.T) {
+	link := &fakeLink{}
+	b := New(link).WithScene(&fakeScene{})
+	ch, unsubscribe := b.subscribe()
+	defer unsubscribe()
+
+	b.state.Angle = 0 // looking towards +X, whatever the start angle is
+	b.act(world.Walk{Quarter: 0})
+
+	if b.state.Self.X != 3.25 || b.state.Self.Y != 4 {
+		t.Fatalf("self at %v, want (3.25, 4)", b.state.Self)
+	}
+	want := []world.Request{{Name: "WALK", Args: []string{"3.25", "4.00"}}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %+v, want %+v", link.sent, want)
+	}
+	if msg := <-ch; msg.Kind != "view" {
+		t.Fatalf("message %q, want view", msg.Kind)
+	}
+}
+
+func TestTurnChangesTheAngleWithoutTalkingToTheServer(t *testing.T) {
+	link := &fakeLink{}
+	b := New(link).WithScene(&fakeScene{})
+
+	b.act(world.Turn{Clockwise: true})
+
+	if b.state.Angle == 0 {
+		t.Error("the angle did not change")
+	}
+	if len(link.sent) != 0 {
+		t.Errorf("a turn must not reach the server, got %+v", link.sent)
+	}
+}
+
+func postAction(h http.Handler, origin, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", "/action", strings.NewReader(body))
+	req.Host = "127.0.0.1:8080"
+	req.Header.Set("Content-Type", "application/json")
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestActionRouteChecksItsInput(t *testing.T) {
+	cases := []struct {
+		name, origin, body string
+		code               int
+	}{
+		{"walk", "", `{"type":"walk","quarter":2}`, http.StatusNoContent},
+		{"turn", "http://127.0.0.1:8080", `{"type":"turn","clockwise":true}`, http.StatusNoContent},
+		{"foreign origin", "http://evil.example", `{"type":"walk"}`, http.StatusForbidden},
+		{"unknown type", "", `{"type":"teleport"}`, http.StatusBadRequest},
+		{"quarter too big", "", `{"type":"walk","quarter":9}`, http.StatusBadRequest},
+		{"broken json", "", `{"type":`, http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := New(&fakeLink{}).WithScene(&fakeScene{}).Handler()
+			if rec := postAction(h, tc.origin, tc.body); rec.Code != tc.code {
+				t.Fatalf("status %d, want %d", rec.Code, tc.code)
+			}
+		})
 	}
 }
