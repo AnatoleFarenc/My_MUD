@@ -4,22 +4,33 @@
     <title>TAP</title>
     <link rel="stylesheet" href="/style.css">
     <div id="top">
-    <div id="view" class="panel"><h2>View</h2></div>
+    <div id="view" class="panel"><img id="scene" alt="3D view"></div>
     <div id="chatcol">
         <div id="chat" class="panel"><h2>Chat</h2></div>
         <div id="chatbar">
-        <div class="panel" id="channel">ROOM</div>
-        <form id="f" class="panel"><input id="cmd" placeholder="LOOK, TAKE item.herbs ..." autocomplete="off"></form>
+            <button id="channel" class="panel" type="button">GLOBAL</button>
+            <form id="f" class="panel">
+                <input id="cmd" maxlength="150" placeholder="message, or /COMMAND" autocomplete="off">
+            </form>
         </div>
+    </div>
     </div>
     </div>
 
     <div id="bottom">
-    <div id="menu" class="panel"><h2>Menu</h2></div>
-    <div id="logp" class="panel"><h2>Log</h2><pre id="log"></pre></div>
+    <div id="menu" class="panel">
+        <h2>Commands</h2>
+        <div id="menu-body">
+            <div id="menu-list"></div>
+            <div id="cascade"></div>
+    </div>
+</div>
+    <div id="logp" class="panel"><h2>Log</h2></div>
     <div id="info" class="panel"><h2>Info</h2><pre id="info-body"></pre></div>
     </div>
 
     <div id="help">Space menu (INTERACT)   Tab focus</div>
+    <script src="/commands.js"></script>
     <script src="/app.js"></script>
+    <script src="/menu.js"></script>
 </html>

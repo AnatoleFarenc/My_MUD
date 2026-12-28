@@ -10,6 +10,7 @@ import (
 
 	"tap/src/gui"
 	"tap/src/netlink"
+	"tap/src/view"
 )
 
 func main () {
@@ -23,6 +24,7 @@ func run() error {
 	addr := flag.String("addr", "127.0.0.1:4242", "TAP server address host:port")
 	name := flag.String("name", "anate", "username sent with CONNECT")
 	listen := flag.String("listen", "127.0.0.1:8080", "address of the page (keep it on localhost)")
+	conf := flag.String("conf", "assets/view/config/config_donjon.json", "3D scene config")
 	flag.Parse()
 
 	link, err := netlink.Connect(*addr, *name)
@@ -31,7 +33,12 @@ func run() error {
 	}
 	defer link.Close()
 
-	bridge := gui.New(link)
+	scene, err := view.NewScene(*conf)
+	if err != nil {
+		return fmt.Errorf("view: %w", err)
+}
+
+	bridge := gui.New(link).WithSelf(*name).WithScene(scene)
 	go bridge.Run()
 
 	log.Printf("open http://%s in your browser", *listen)

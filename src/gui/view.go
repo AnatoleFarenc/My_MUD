@@ -8,6 +8,7 @@ type view struct {
 	Condition string   `json:"condition"`
 	Online    int      `json:"online"`
 	Group     string   `json:"group"`
+	Self      string   `json:"self"`
 	Members   []string `json:"members"`
 	Invites   []string `json:"invites"`
 }
@@ -56,6 +57,6 @@ func (b *Bridge) snapshot() view {
 		},
 		Inventory: list(st.Inventory),
 		HP:        st.HP, MaxHP: st.MaxHP, Condition: st.Condition, Online: st.Online,
-		Group: st.Group, Members: list(st.Members), Invites: list(st.Invites),
+		Group: st.Group, Self: b.self, Members: list(st.Members), Invites: list(st.Invites),
 	}
 }

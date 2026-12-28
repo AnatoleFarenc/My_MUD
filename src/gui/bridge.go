@@ -13,31 +13,44 @@ const (
 	combatCondition = "combat"
 )
 
+const subscriberQueue = 256
+
+var folllowUps = map[string][]string{
+	"TAKE": {"LOOK", "INVENTORY"},
+	"DROP": {"LOOK", "INVENTORY"},
+}
+
 type Link interface {
 	Send(world.Request)
 	Events() <-chan world.Event
 	Close() error
 }
 
-const subscriberQueue = 256
-
 type message struct {
 	Kind string
 	Data []byte
 }
 
-type Bridge struct {
-	link Link
+type Scene interface {
+	Collider() world.Collider
+	Start() []world.Event
+	Frame(cols, rows int, state *world.State) string
+}
 
+
+type Bridge struct {
+	link  Link
 	mu    sync.Mutex
-	state world.State
+	state *world.State
 	subs  map[chan message]struct{}
+	self  string
+	scene Scene
 }
 
 func New(link Link) *Bridge {
 	return &Bridge{
 		link:  link,
-		state: *world.NewState(nil),
+		state: world.NewState(nil),
 		subs:  map[chan message]struct{}{},
 	}
 }
@@ -128,4 +141,25 @@ func (b *Bridge) inCombat() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.state.Condition == combatCondition
+}
+
+func (b *Bridge) send(r world.Request) {
+	b.link.Send(r)
+	for _, name := range folllowUps[r.Name] {
+	b.link.Send(world.Request{Name: name, Silent: true})
+	}
+}
+
+func (b *Bridge) WithSelf(name string) *Bridge {
+	b.self = name
+	return b
+}
+
+func (b *Bridge) WithScene(s Scene) *Bridge {
+	b.scene = s
+	b.state = world.NewState(s.Collider())
+	for _, ev := range s.Start() {
+		b.state.Apply(ev)
+	}
+	return b
 }

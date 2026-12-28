@@ -37,6 +37,8 @@ func (b *Bridge) Handler() http.Handler {
 	mux.HandleFunc("GET /events", b.handleEvents)
 	mux.HandleFunc("POST /command", b.handleCommand)
 	mux.Handle("GET /", http.FileServerFS(site))
+	mux.HandleFunc("GET /frame.png", b.handleFrame)
+
 	return mux
 }
 
@@ -100,6 +102,6 @@ func (b *Bridge) handleCommand(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	b.link.Send(world.Request{Name: name, Args: body.Args})
+	b.send(world.Request{Name: name, Args: body.Args})
 	w.WriteHeader(http.StatusNoContent)
 }

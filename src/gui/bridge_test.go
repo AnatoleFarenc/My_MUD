@@ -185,13 +185,31 @@ func TestCommandIsSentToTheLink(t *testing.T) {
 	link := &fakeLink{}
 	h := New(link).Handler()
 
-	rec := post(h, "application/json", "http://127.0.0.1:8080", `{"name":"take","args":["item.herbs"]}`)
+	rec := post(h, "application/json", "http://127.0.0.1:8080", `{"name":"who","args":[]}`)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	want := []world.Request{{Name: "TAKE", Args: []string{"item.herbs"}}}
+	want := []world.Request{{Name: "WHO", Args: []string{}}}
 	if !reflect.DeepEqual(link.sent, want) {
 		t.Fatalf("sent %+v, want %+v", link.sent, want)
+	}
+}
+
+func TestTakeAndDropRefreshTheRoomAndTheInventory(t *testing.T) {
+	for _, cmd := range []string{"TAKE", "DROP"} {
+		link := &fakeLink{}
+		b := New(link)
+
+		b.send(world.Request{Name: cmd, Args: []string{"item.herbs"}})
+
+		want := []world.Request{
+			{Name: cmd, Args: []string{"item.herbs"}},
+			{Name: "LOOK", Silent: true},
+			{Name: "INVENTORY", Silent: true},
+		}
+		if !reflect.DeepEqual(link.sent, want) {
+			t.Fatalf("%s: sent %+v, want %+v", cmd, link.sent, want)
+		}
 	}
 }
 
@@ -242,5 +260,12 @@ func TestThePageIsServed(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "<title>TAP</title>") {
 		t.Fatalf("not the page: %.80s", rec.Body)
+	}
+}
+
+func TestSnapshotKnowsWhoWeAre(t *testing.T) {
+	b := New(nil).WithSelf("anate")
+	if got := b.snapshot().Self; got != "anate" {
+		t.Fatalf("self %q, want anate", got)
 	}
 }
