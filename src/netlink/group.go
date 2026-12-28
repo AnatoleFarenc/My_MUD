@@ -10,6 +10,9 @@ func pendingName(r world.Request) string {
 	if r.Name == "GROUP" && len(r.Args) > 0 {
 		return r.Name + " " + strings.ToUpper(r.Args[0])
 	}
+	if r.Name == "TALK" && len(r.Args) > 0 {
+		return r.Name + " " + strings.Join(r.Args, " ")
+	}
 	return r.Name
 }
 

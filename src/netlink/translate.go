@@ -28,6 +28,9 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if n, ok := parseOnline(m.Data); ok && cmd == "WHO" {
 			return append(notice("WHO: "+m.Data), world.OnlineCounted{N: n})
 		}
+		if npc, ok := strings.CutPrefix(cmd, "TALK "); ok && m.Data != "" {
+			return append(notice("TALK: "+m.Data), world.Dialogue{NPC: npc, Text: m.Data})
+		}
 		switch cmd {
 		case "ATTACK":
 			if evs, ok := translateCombat(m.Data); ok {

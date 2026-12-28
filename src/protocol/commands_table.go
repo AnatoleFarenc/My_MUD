@@ -50,7 +50,7 @@ var Commands = []Command{
 		Name: "MOVE",
 		Help: "Move to an adjacent room",
 		Args: []Arg{
-			{Name: "direction", Kind: ArgEnum, Values: direction, Source: SourceExits},
+			{Name: "direction", Kind: ArgWord, Source: SourceExits},
 		},
 	},
 	{

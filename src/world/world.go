@@ -83,6 +83,13 @@ type State struct {
 	Invites   []string
 }
 
+type Dialogue struct {
+	NPC  string
+	Text string
+}
+
+func (Dialogue) isEvent() {}
+
 func NewState(c Collider) *State {
 	return &State{
 		Others: map[string]Position{},

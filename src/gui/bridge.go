@@ -99,6 +99,9 @@ func (b *Bridge) handle(ev world.Event) {
 	case world.SessionEnded:
 		b.publish("ended", "bye")
 		return
+	case world.Dialogue:
+		b.publish("dialogue", e)
+		return
 	}
 
 	b.mu.Lock()

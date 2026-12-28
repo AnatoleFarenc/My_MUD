@@ -77,3 +77,7 @@ func renderConfirm(c *confirmModel) string {
 	}
 	return box(c.title, strings.Join(rows, "\n"), panelW, panelH, true)
 }
+
+func renderDialogue(d *dialogueModel) string {
+	return box(d.npc, d.text+"\n\n[any key]", panelW, panelH, true)
+}

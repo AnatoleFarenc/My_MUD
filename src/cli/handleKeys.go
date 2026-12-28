@@ -87,6 +87,10 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if key.String() == "ctrl+c" {
 		return m, tea.Quit
 	}
+	if m.dialogue != nil {
+		m.dialogue = nil
+		return m, nil
+	}
 	if m.confirm != nil {
 		return m.handleConfirm(key)
 	}

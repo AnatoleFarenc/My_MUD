@@ -152,5 +152,17 @@ input {
 }
 .act:hover { color: var(--accent); border-color: var(--accent); }
 
+#dialogue {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+#dialogue[hidden] { display: none; }
+#dialogue-box { max-width: 60ch; padding: 12px 16px; }
+#dialogue-text { white-space: pre-wrap; }
+
 body { grid-template-rows: 5fr 2fr auto; }
 #bottom { grid-template-columns: 4fr 4fr 10fr; }

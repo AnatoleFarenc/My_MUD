@@ -18,6 +18,11 @@ type Link interface {
 
 type worldEventMsg struct{ ev world.Event }
 
+type dialogueModel struct {
+	npc  string
+	text string
+}
+
 func waitEvent(ch <-chan world.Event) tea.Cmd {
 	return func() tea.Msg {
 		ev, ok := <-ch
@@ -84,6 +89,7 @@ type model struct {
 	width        int
 	height       int
 	quitDeadline time.Time
+	dialogue     *dialogueModel
 }
 
 var (
@@ -126,6 +132,9 @@ func (m model) viewMenu() []string {
 	}
 	if m.confirm != nil {
 		panels = append(panels, renderConfirm(m.confirm))
+	}
+	if m.dialogue != nil {
+		panels = append(panels, renderDialogue(m.dialogue))
 	}
 	startVisible := max(0, len(panels)-maxVisibleMenu)
 	return panels[startVisible:]

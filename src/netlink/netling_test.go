@@ -249,3 +249,16 @@ func TestTranslateStatusAndOnline(t *testing.T) {
 		}
 	}
 }
+
+func TestTalkGivesADialogue(t *testing.T) {
+	evs := translate(protocol.OKMsg{Data: "Welcome, traveller."}, "TALK baker")
+	var got world.Dialogue
+	for _, ev := range evs {
+		if d, ok := ev.(world.Dialogue); ok {
+			got = d
+		}
+	}
+	if got.NPC != "baker" || got.Text != "Welcome, traveller." {
+		t.Fatalf("dialogue = %+v", got)
+	}
+}
