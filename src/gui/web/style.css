@@ -137,3 +137,20 @@ input {
   image-rendering: pixelated;
 }
 
+#info-body { display: grid; grid-template-columns: 1fr 1fr; gap: 2ch; }
+.info-title { color: var(--accent); margin-top: 6px; }
+.info-col > .info-title:first-child { margin-top: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 1ch; align-items: baseline; }
+.act {
+  background: none;
+  border: 1px solid var(--line);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0 0.6ch;
+  cursor: pointer;
+}
+.act:hover { color: var(--accent); border-color: var(--accent); }
+
+body { grid-template-rows: 5fr 2fr auto; }
+#bottom { grid-template-columns: 4fr 4fr 10fr; }
