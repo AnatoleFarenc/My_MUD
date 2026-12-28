@@ -10,8 +10,18 @@ import (
 	"tap/src/world"
 )
 
+type walkMode int
+
 const dialTimeout = 5 * time.Second
+
 const walkEvery = 200 * time.Millisecond
+
+const (
+	walkUnknown     walkMode = iota // not tried yet
+	walkProbing                     // first WALK sent, waiting to see if the server answers it
+	walkSupported                   // the server stays silent: it knows WALK
+	walkUnsupported                 // the server answered with an error: WALK is dropped
+)
 
 type NetLink struct {
 	conn    net.Conn
@@ -26,6 +36,7 @@ type NetLink struct {
 	walk      string
 	walkDirty bool
 	self      string
+	walkMode  walkMode
 }
 
 func (l *NetLink) readLine() (string, error) {
