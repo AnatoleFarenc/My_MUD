@@ -703,3 +703,143 @@ func TestAttack(t *testing.T) {
 		t.Errorf("expected monster HP saved as 35 before respawn, got %d", hp)
 	}
 }
+
+func TestTalkQuestRewards(t *testing.T) {
+	w := newTestWorld()
+	// Add a non-natural boss NPC to Data_game.ListNpcs (not initially in loc.start)
+	w.Data_game.ListNpcs.Npcs["npc.her"] = Structure.Npc{
+		Name:    "Her",
+		Natural: false,
+		Hostile: true,
+		Maxhp:   120,
+		Loc:     []string{"loc.start"},
+		Pos:     [][]float32{{4.0, 1.0}},
+		Role:    "boss",
+		Stats:   Structure.Stats{Hp: 120, Hostile: true, Attack: 15},
+	}
+
+	commands.Add_player(w, "p1", "Alice")
+	w.List_play["p1"].Pos[0] = 4.2
+	w.List_play["p1"].Pos[1] = 4.2
+
+	// Assign quest with 2 deliver_item objectives and both SpawnNpc + GiveItems rewards
+	w.List_play["p1"].Quest.Quests["quests.path_of_grief"] = Structure.Quest{
+		Title: "The Path Of Grief",
+		Giver: "npc.lake_presence",
+		Objectives: []Structure.Objective{
+			{Type: "deliver_item", ItemID: "item.health_potion", Count: 2, Done: false},
+			{Type: "deliver_item", ItemID: "item.white_chrysanthemums", Count: 1, Done: false},
+		},
+		Reward: Structure.Reward{
+			SpawnNpc:  []string{"npc.her"},
+			GiveItems: []string{"item.red_chrysanthemums"},
+		},
+		Finished: false,
+	}
+
+	// Give player 3 potions (more than needed: 2) -> partial delivery
+	potion := w.Data_game.Items.Items["item.health_potion"]
+	potion.Count = 3
+	w.List_play["p1"].Inventory.Items["item.health_potion"] = potion
+
+	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Still waiting." {
+		t.Fatalf("expected quest_in_progress after partial delivery, got %q", got)
+	}
+	if got := w.List_play["p1"].Inventory.Items["item.health_potion"].Count; got != 1 {
+		t.Errorf("expected remaining potion count 1, got %d", got)
+	}
+	qAfterPartial := w.List_play["p1"].Quest.Quests["quests.path_of_grief"]
+	if !qAfterPartial.Objectives[0].Done || qAfterPartial.Objectives[1].Done || qAfterPartial.Finished {
+		t.Errorf("unexpected quest state after partial delivery: %+v", qAfterPartial)
+	}
+	if _, spawned := w.Data_game.Rooms.Rooms["loc.start"].Npcs.Npcs["npc.her"]; spawned {
+		t.Error("npc.her should not spawn before quest is finished")
+	}
+
+	// Give player the remaining required item (exact count 1) -> completes quest & triggers rewards
+	white := w.Data_game.Items.Items["item.white_chrysanthemums"]
+	white.Count = 1
+	w.List_play["p1"].Inventory.Items["item.white_chrysanthemums"] = white
+
+	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Thank you." {
+		t.Fatalf("expected quest_complete after final delivery, got %q", got)
+	}
+	if _, exists := w.List_play["p1"].Inventory.Items["item.white_chrysanthemums"]; exists {
+		t.Error("expected delivered item with exact count to be removed from inventory")
+	}
+	if !w.List_play["p1"].Quest.Quests["quests.path_of_grief"].Finished {
+		t.Error("expected quest to be marked Finished")
+	}
+	her, spawned := w.Data_game.Rooms.Rooms["loc.start"].Npcs.Npcs["npc.her"]
+	if !spawned || !her.Alive {
+		t.Errorf("expected npc.her to be spawned and alive in loc.start, got spawned=%v alive=%v", spawned, her.Alive)
+	}
+	rewardItem, gotReward := w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"]
+	if !gotReward || rewardItem.Count != 1 {
+		t.Errorf("expected reward item.red_chrysanthemums with count 1, got exists=%v count=%d", gotReward, rewardItem.Count)
+	}
+
+	// Talking again after completion must not duplicate rewards
+	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Thank you." {
+		t.Fatalf("expected quest_complete on repeat talk, got %q", got)
+	}
+	if got := w.List_play["p1"].Inventory.Items["item.red_chrysanthemums"].Count; got != 1 {
+		t.Errorf("expected reward item count to stay 1 on repeat talk, got %d", got)
+	}
+}
+
+func TestQuestsAndQuest(t *testing.T) {
+	w := newTestWorld()
+	commands.Add_player(w, "p1", "Alice")
+
+	// Unknown player
+	if got := commands.Quest(w, "unknown", "quests.path_of_grief"); got != "This player does not exist" {
+		t.Errorf("expected unknown player message, got %q", got)
+	}
+
+	// No quests yet
+	if got := commands.Quests(w, "p1"); got != "You have no quests" {
+		t.Errorf("expected no quests message, got %q", got)
+	}
+	if got := commands.Quest(w, "p1", "quests.path_of_grief"); got != "You do not have this quest" {
+		t.Errorf("expected missing quest message, got %q", got)
+	}
+
+	// Add 2 quests: one in_progress (1/2) and one completed (1/1)
+	w.List_play["p1"].Quest.Quests["quests.path_of_grief"] = Structure.Quest{
+		Title: "The Path Of Grief",
+		Objectives: []Structure.Objective{
+			{Type: "deliver_item", ItemID: "item.health_potion", Count: 1, Done: true},
+			{Type: "deliver_item", ItemID: "item.red_chrysanthemums", Count: 1, Done: false},
+		},
+		Finished: false,
+	}
+	w.List_play["p1"].Quest.Quests["quests.promise_without_value"] = Structure.Quest{
+		Title: "Promise Without Value",
+		Objectives: []Structure.Objective{
+			{Type: "deliver_item", ItemID: "item.white_chrysanthemums", Count: 1, Done: true},
+		},
+		Finished: true,
+	}
+
+	listOut := commands.Quests(w, "p1")
+	if !strings.Contains(listOut, "- The Path Of Grief (quests.path_of_grief): in_progress [1/2]") {
+		t.Errorf("expected in_progress quest in Quests output:\n%s", listOut)
+	}
+	if !strings.Contains(listOut, "- Promise Without Value (quests.promise_without_value): completed [1/1]") {
+		t.Errorf("expected completed quest in Quests output:\n%s", listOut)
+	}
+
+	detailOut := commands.Quest(w, "p1", "quests.path_of_grief")
+	if !strings.Contains(detailOut, "Completed objectives:\n  - deliver_item: 1 Health Potion") {
+		t.Errorf("expected completed objective in Quest output:\n%s", detailOut)
+	}
+	if !strings.Contains(detailOut, "Remaining objectives:\n  - deliver_item: 1 Red Chrysanthemums") {
+		t.Errorf("expected remaining objective in Quest output:\n%s", detailOut)
+	}
+
+	completedOut := commands.Quest(w, "p1", "quests.promise_without_value")
+	if !strings.Contains(completedOut, "completed") || !strings.Contains(completedOut, "Remaining objectives:\n  - none") {
+		t.Errorf("expected completed quest with no remaining objectives:\n%s", completedOut)
+	}
+}

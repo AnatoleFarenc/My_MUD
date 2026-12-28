@@ -370,6 +370,9 @@ func Attack(conf *Structure.World, player_id string, target string) string {
 		npc.Alive = false
 		npc.Stats.Hp = 0
 		npc.Dtime = time.Now().Add(time.Duration(npc.Rtime) * time.Second)
+		if !npc.Natural {
+			delete(pl.C_room.Npcs.Npcs, target)
+		}
 		for _, drop := range npc.Drops{
 			pl.C_room.Items[drop] = Structure.RoomDrop{
 			Item: conf.Data_game.Items.Items[drop],
@@ -413,4 +416,75 @@ func Respawn(conf *Structure.World) {
 			}
 		}
 	}
+}
+
+func Quests(conf *Structure.World, player_id string) string {
+	pl, ok := conf.List_play[player_id]
+	if !ok || len(pl.Quest.Quests) == 0 {
+		return "You have no quests"
+	}
+	ids := slices.Collect(maps.Keys(pl.Quest.Quests))
+
+	lines := []string{}
+	for _, id := range ids {
+		q := pl.Quest.Quests[id]
+		doneCount := 0
+		for _, obj := range q.Objectives {
+			if obj.Done {
+				doneCount++
+			}
+		}
+		status := "in_progress"
+		if q.Finished {
+			status = "completed"
+		}
+		lines = append(lines, fmt.Sprintf("- %s (%s): %s [%d/%d]", q.Title, id, status, doneCount, len(q.Objectives)))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func Quest(conf *Structure.World, player_id string, quest_id string) string {
+	pl, ok := conf.List_play[player_id]
+	if !ok {
+		return "This player does not exist"
+	}
+	q, ok := pl.Quest.Quests[quest_id]
+	if !ok {
+		return "You do not have this quest"
+	}
+
+	done := []string{}
+	remaining := []string{}
+	for _, obj := range q.Objectives {
+		label := obj.ItemID
+		if it, exists := conf.Data_game.Items.Items[obj.ItemID]; exists && it.Name != "" {
+			label = it.Name
+		}
+		line := fmt.Sprintf("  - %s: %d %s", obj.Type, obj.Count, label)
+		if obj.Done {
+			done = append(done, line)
+		} else {
+			remaining = append(remaining, line)
+		}
+	}
+
+	status := "in_progress"
+	if q.Finished {
+		status = "completed"
+	}
+
+	out := []string{fmt.Sprintf("%s (%s) - %s", q.Title, quest_id, status)}
+	out = append(out, "Completed objectives:")
+	if len(done) == 0 {
+		out = append(out, "  - none")
+	} else {
+		out = append(out, done...)
+	}
+	out = append(out, "Remaining objectives:")
+	if len(remaining) == 0 {
+		out = append(out, "  - none")
+	} else {
+		out = append(out, remaining...)
+	}
+	return strings.Join(out, "\n")
 }
