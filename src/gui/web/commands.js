@@ -7,6 +7,7 @@ const COMMANDS = [
   { name: "QUEST", source: "npcs" },
   { name: "QUIT" },
   { name: "LOOK" },
+  { name: "MOVE", source: "exits" },
   {
     name: "GROUP",
     sub: [

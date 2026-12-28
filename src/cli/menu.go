@@ -12,7 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-var notInMenu = map[string]bool{"MOVE": true, "CONNECT": true, "CHAT": true}
+var notInMenu = map[string]bool{"CONNECT": true, "CHAT": true}
 
 const quitGrace = time.Second
 
@@ -93,6 +93,8 @@ func emptyListText(path []string, arg protocol.Arg) string {
 		what = "nobody to talk to here"
 	case protocol.SourcePlayers:
 		what = "no other player in this room"
+	case protocol.SourceExits:
+		what = "no exit in this room"
 	}
 	return strings.Join(path, " ") + ": " + what
 }

@@ -20,6 +20,7 @@ function choicesFor(source) {
     case "npcs":      return lastState.room.npcs;
     case "players":   return lastState.room.players.filter(p => p !== lastState.self);
     case "invites":   return lastState.invites;
+    case "exits":     return Object.keys(lastState.room.exits).sort();
     default:          return [];
   }
 }
@@ -76,8 +77,9 @@ function renderCascade() {
     return;
   }
   for (const id of choices) {
-    const label = openView.source === "players" || openView.source === "invites" ? id : shortName(id);
-    const full = label === id ? "" : id;
+    const plain = ["players", "invites", "exits"].includes(openView.source);
+    const label = plain ? id : shortName(id);
+    const full = openView.source === "exits" ? lastState.room.exits[id] : (label === id ? "" : id);
     addChoice(label, full, () => {
       sendCommand(openView.name, [...openView.prefix, id]);
       closeCascade();
