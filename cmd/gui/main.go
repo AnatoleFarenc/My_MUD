@@ -13,7 +13,7 @@ import (
 	"tap/src/view"
 )
 
-func main () {
+func main() {
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "gui", err)
 		os.Exit(1)
@@ -36,7 +36,7 @@ func run() error {
 	scene, err := view.NewScene(*conf)
 	if err != nil {
 		return fmt.Errorf("view: %w", err)
-}
+	}
 
 	bridge := gui.New(link).WithSelf(*name).WithScene(scene)
 	go bridge.Run()

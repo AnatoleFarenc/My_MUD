@@ -3,13 +3,13 @@ package gui
 import (
 	"fmt"
 	"image/color"
-	"strings"
-	"testing"
-	"reflect"
-	"time"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
 
 	"tap/src/world"
 )

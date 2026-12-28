@@ -37,7 +37,6 @@ type Scene interface {
 	Frame(cols, rows int, state *world.State) string
 }
 
-
 type Bridge struct {
 	link  Link
 	mu    sync.Mutex
@@ -149,7 +148,7 @@ func (b *Bridge) inCombat() bool {
 func (b *Bridge) send(r world.Request) {
 	b.link.Send(r)
 	for _, name := range folllowUps[r.Name] {
-	b.link.Send(world.Request{Name: name, Silent: true})
+		b.link.Send(world.Request{Name: name, Silent: true})
 	}
 }
 

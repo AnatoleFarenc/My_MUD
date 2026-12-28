@@ -38,7 +38,7 @@ func (b *Bridge) act(a world.Action) {
 }
 
 func (b *Bridge) handleAction(w http.ResponseWriter, r *http.Request) {
-	if !checkPost(w, r){
+	if !checkPost(w, r) {
 		return
 	}
 	var body actionBody
