@@ -44,6 +44,7 @@ type Bridge struct {
 	subs  map[chan message]struct{}
 	self  string
 	scene Scene
+	over *message
 }
 
 func New(link Link) *Bridge {
@@ -58,6 +59,9 @@ func (b *Bridge) subscribe() (<-chan message, func()) {
 	ch := make(chan message, subscriberQueue)
 	b.mu.Lock()
 	b.subs[ch] = struct{}{}
+	if b.over != nil {
+		ch <- *b.over
+	}
 	b.mu.Unlock()
 	return ch, func() {
 		b.mu.Lock()
@@ -77,6 +81,9 @@ func (b *Bridge) publish(kind string, payload any) {
 	msg := message{Kind: kind, Data: data}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if kind == "ended" && b.over == nil {
+		b.over = &msg
+	}
 	for ch := range b.subs {
 		select {
 		case ch <- msg:

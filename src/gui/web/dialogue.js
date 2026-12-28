@@ -17,3 +17,19 @@ dialogueClose.addEventListener("click", closeDialogue);
 document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !dialogue.hidden) closeDialogue();
 });
+
+let over = false;
+
+es.addEventListener("ended", () => {
+  over = true;
+  es.close();
+  document.getElementById("dialogue-npc").textContent = "Disconnected";
+  document.getElementById("dialogue-text").textContent =
+    "The connection is closed. Restart the client to play again.";
+  dialogueClose.hidden = true;
+  dialogue.hidden = false;
+});
+
+function closeDialogue() {
+  if (!over) dialogue.hidden = true;
+}

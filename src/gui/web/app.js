@@ -61,7 +61,18 @@ es.addEventListener("chat", e => {
   addLine("chat", `[${c.scope}] ${c.from}: ${c.text}`, cls);
 });
 
-es.addEventListener("ended", e => addLine("logp", "-- " + e.data, "error"));
+es.addEventListener("ended", e => {
+  over = true;
+  es.close();
+  const lost = JSON.parse(e.data) !== "bye";
+  document.getElementById("dialogue-npc").textContent =
+    lost ? "Server disconnected" : "Disconnected";
+  document.getElementById("dialogue-text").textContent = lost
+    ? "The connection to the server was lost. Restart the client to reconnect."
+    : "You left the game. Restart the client to play again.";
+  dialogueClose.hidden = true;
+  dialogue.hidden = false;
+});
 
 es.addEventListener("view", refreshView);
 
