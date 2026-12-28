@@ -82,6 +82,7 @@ type State struct {
 	Members   []string
 	Invites   []string
 	NoWalk    bool
+	NPCs      map[string]NPC
 }
 
 type Dialogue struct {
@@ -98,6 +99,7 @@ func NewState(c Collider) *State {
 		Doors:  map[string]Door{},
 		Angle:  math.Pi / 2, // south
 		walls:  c,
+		NPCs:   map[string]NPC{},
 	}
 }
 

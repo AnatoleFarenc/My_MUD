@@ -106,6 +106,9 @@ func translate(msg protocol.Message, cmd string) []world.Event {
 		if m.Name == "POS" {
 			return translatePos(m.Args)
 		}
+		if m.Name == "ITEM" || m.Name == "NPC" {
+			return translateEntity(m.Name, m.Args)
+		}
 		evs := notice(fmt.Sprintf("[%s] %s %s", label, m.Name, m.Args))
 		if m.Type == protocol.EventGroup {
 			evs = append(evs, translateGroupEvent(m.Name, m.Args)...)
@@ -162,4 +165,26 @@ func inventoryText(items []string) string {
 		return "empty"
 	}
 	return strings.Join(items, ", ")
+}
+
+func translateEntity(kind, args string) []world.Event {
+	f := strings.Fields(args)
+	switch {
+	case len(f) == 2 && f[0] == "GONE":
+		if kind == "ITEM" {
+			return []world.Event{world.ItemGone{ID: f[1]}}
+		}
+		return []world.Event{world.NPCGone{ID: f[1]}}
+	case len(f) == 5 && f[0] == "SPAWN":
+		x, errX := strconv.ParseFloat(f[3], 64)
+		y, errY := strconv.ParseFloat(f[4], 64)
+		if errX != nil || errY != nil {
+			return nil
+		}
+		if kind == "ITEM" {
+			return []world.Event{world.ItemSpawned{ID: f[1], Kind: f[2], X: x, Y: y}}
+		}
+		return []world.Event{world.NPCSpawned{ID: f[1], Kind: f[2], X: x, Y: y}}
+	}
+	return nil
 }

@@ -121,6 +121,7 @@ func (s *State) Apply(e Event) {
 		s.Room = Room{}
 		clear(s.Others)
 		clear(s.Items)
+		clear(s.NPCs)
 		clear(s.Doors)
 		s.touch()
 	case ItemSpawned:
@@ -129,6 +130,14 @@ func (s *State) Apply(e Event) {
 			s.Items[e.ID] = it
 			s.touch()
 		}
+		s.Room.Items = with(s.Room.Items, e.ID)
+	case NPCSpawned:
+		n := NPC{Kind: e.Kind, Pos: Position{X: e.X, Y: e.Y}}
+		if old, ok := s.NPCs[e.ID]; !ok || old != n {
+			s.NPCs[e.ID] = n
+			s.touch()
+		}
+		s.Room.NPCs = with(s.Room.NPCs, e.ID)
 	case DoorSpawned:
 		d := Door{Exit: e.Exit, Pos: Position{X: e.X, Y: e.Y}}
 		if old, ok := s.Doors[e.ID]; !ok || old != d {
@@ -140,6 +149,13 @@ func (s *State) Apply(e Event) {
 			delete(s.Items, e.ID)
 			s.touch()
 		}
+		s.Room.Items = without(s.Room.Items, e.ID)
+	case NPCGone:
+		if _, ok := s.NPCs[e.ID]; ok {
+			delete(s.NPCs, e.ID)
+			s.touch()
+		}
+		s.Room.NPCs = without(s.Room.NPCs, e.ID)
 	case RoomLooked:
 		s.Room = e.Room
 	case WalkUnsupported:

@@ -405,3 +405,59 @@ func TestApplyGroup(t *testing.T) {
 		t.Fatalf("left: group %q, members %v", s.Group, s.Members)
 	}
 }
+
+func TestNPCSpawnedAndGone(t *testing.T) {
+	s := NewState(nil)
+	ev := NPCSpawned{ID: "npc.baker", Kind: "baker", X: 6.5, Y: 5.5}
+
+	s.Apply(ev)
+	n, ok := s.NPCs["npc.baker"]
+	if !ok || n.Kind != "baker" || n.Pos != (Position{6.5, 5.5}) {
+		t.Fatalf("npc not stored: %v", s.NPCs)
+	}
+	if s.Version != 1 {
+		t.Fatalf("version = %d, want 1", s.Version)
+	}
+	s.Apply(ev) // same event again
+	if s.Version != 1 {
+		t.Fatalf("an unchanged npc must not bump the version, got %d", s.Version)
+	}
+
+	s.Apply(NPCGone{ID: "npc.baker"})
+	if _, ok := s.NPCs["npc.baker"]; ok || s.Version != 2 {
+		t.Fatalf("the npc must be removed and Version bumped, version = %d", s.Version)
+	}
+	s.Apply(NPCGone{ID: "npc.baker"}) // second time: nothing changes
+	if s.Version != 2 {
+		t.Fatalf("a second NPCGone must not bump Version, got %d", s.Version)
+	}
+}
+
+func TestRoomChangedClearsNPCs(t *testing.T) {
+	s := NewState(nil)
+	s.Apply(NPCSpawned{ID: "npc.baker", Kind: "baker", X: 1.5, Y: 1.5})
+	s.Apply(RoomChanged{ID: "loc.square"})
+	if len(s.NPCs) != 0 {
+		t.Fatalf("npcs of the old room are still there: %v", s.NPCs)
+	}
+}
+
+// What the server says about the floor also keeps the lists of the room up to
+// date: an item taken or dropped by someone else shows in the INFO panel.
+func TestEntityEventsKeepTheRoomListsUpToDate(t *testing.T) {
+	s := NewState(nil)
+	s.Apply(RoomLooked{Room: Room{Items: []string{"item.herbs"}, NPCs: []string{"npc.baker"}}})
+
+	s.Apply(ItemGone{ID: "item.herbs"})
+	s.Apply(NPCGone{ID: "npc.baker"})
+	if len(s.Room.Items) != 0 || len(s.Room.NPCs) != 0 {
+		t.Fatalf("lists = %v %v, want both empty", s.Room.Items, s.Room.NPCs)
+	}
+
+	s.Apply(ItemSpawned{ID: "item.coin", Kind: "coin", X: 2.5, Y: 2.5})
+	s.Apply(ItemSpawned{ID: "item.coin", Kind: "coin", X: 2.5, Y: 2.5}) // again
+	s.Apply(NPCSpawned{ID: "npc.goblin", Kind: "goblin", X: 3.5, Y: 3.5})
+	if !reflect.DeepEqual(s.Room.Items, []string{"item.coin"}) || !reflect.DeepEqual(s.Room.NPCs, []string{"npc.goblin"}) {
+		t.Fatalf("lists = %v %v", s.Room.Items, s.Room.NPCs)
+	}
+}

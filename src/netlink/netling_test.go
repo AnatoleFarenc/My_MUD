@@ -106,6 +106,16 @@ func TestTranslate(t *testing.T) {
 		{"broken position is ignored", protocol.EvtMsg{Type: protocol.EventRoom, Name: "POS", Args: "bob x y"}, "", nil},
 		{"leave removes the player", protocol.EvtMsg{Type: protocol.EventRoom, Name: "PRESENCE", Args: "LEAVE bob"}, "",
 			[]world.Event{world.Notice{Text: "[room] PRESENCE LEAVE bob"}, world.EntityLeft{ID: "bob"}}},
+		{"item spawn", protocol.EvtMsg{Type: protocol.EventRoom, Name: "ITEM", Args: "SPAWN item.herbs herbs 3.50 5.50"}, "",
+			[]world.Event{world.ItemSpawned{ID: "item.herbs", Kind: "herbs", X: 3.5, Y: 5.5}}},
+		{"item gone", protocol.EvtMsg{Type: protocol.EventRoom, Name: "ITEM", Args: "GONE item.herbs"}, "",
+			[]world.Event{world.ItemGone{ID: "item.herbs"}}},
+		{"npc spawn", protocol.EvtMsg{Type: protocol.EventRoom, Name: "NPC", Args: "SPAWN npc.baker baker 6.50 5.50"}, "",
+			[]world.Event{world.NPCSpawned{ID: "npc.baker", Kind: "baker", X: 6.5, Y: 5.5}}},
+		{"npc gone", protocol.EvtMsg{Type: protocol.EventRoom, Name: "NPC", Args: "GONE npc.baker"}, "",
+			[]world.Event{world.NPCGone{ID: "npc.baker"}}},
+		{"broken spawn is ignored", protocol.EvtMsg{Type: protocol.EventRoom, Name: "NPC", Args: "SPAWN npc.baker baker x y"}, "", nil},
+		{"unknown verb is ignored", protocol.EvtMsg{Type: protocol.EventRoom, Name: "ITEM", Args: "MOVE item.herbs"}, "", nil},
 	} {
 		if got := translate(c.msg, c.cmd); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %#v, want %#v", c.name, got, c.want)
@@ -260,5 +270,22 @@ func TestTalkGivesADialogue(t *testing.T) {
 	}
 	if got.NPC != "baker" || got.Text != "Welcome, traveller." {
 		t.Fatalf("dialogue = %+v", got)
+	}
+}
+
+func TestParseEntityEvents(t *testing.T) {
+	for _, line := range []string{
+		"EVT ROOM ITEM SPAWN item.herbs herbs 3.50 5.50",
+		"EVT ROOM ITEM GONE item.herbs",
+		"EVT ROOM NPC SPAWN npc.baker baker 6.50 5.50",
+		"EVT ROOM NPC GONE npc.baker",
+	} {
+		m, err := protocol.Parse(line)
+		if err != nil {
+			t.Fatalf("%q: %v", line, err)
+		}
+		if len(translate(m, "")) != 1 {
+			t.Errorf("%q must give exactly one event", line)
+		}
 	}
 }
