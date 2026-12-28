@@ -1,4 +1,9 @@
+
 package Structure
+
+import (
+		"time"
+    )
 
 type DataGame struct {
 	Items    Items
@@ -41,6 +46,8 @@ type Npc struct {
 	Drops       []string             `yaml:"drops"`
 	Selling     []map[string]Selling `yaml:"selling"`
 	Alive 		bool
+	Rtime		int
+	Dtime		time.Time
 }
 
 type Selling struct {

@@ -29,7 +29,7 @@ npcs:
       - [6.0, 7.0]
     role: "quest_giver"
     description: "A still, pale reflection rippling across the dark water."
-    quest_id: "path_of_grief"
+    quest_id: "quests.path_of_grief"
     stats:
       hp: 100
     dialogue:
@@ -52,7 +52,7 @@ npcs:
       - [5.0, 2.0]
     role: "quest_giver"
     description: "A hunched silhouette resting its hands on an old rusted scale."
-    quest_id: "promise_without_value"
+    quest_id: "quests.promise_without_value"
     stats:
       hp: 50
       hostile: false

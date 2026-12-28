@@ -3,8 +3,10 @@ package Parsing
 import (
 	"fmt"
 	"log"
-	"os"
+	Constant "mud/src/constant"
 	"mud/src/structure"
+	"os"
+
 	"gopkg.in/yaml.v3"
 )
 
@@ -15,6 +17,7 @@ func GetMonster(rooms Structure.Rooms, npcs Structure.ListNpcs) Structure.Rooms 
 			for _, l := range npc.Loc{
 				if l == k && npc.Natural{
 					npc.Alive = true
+					npc.Rtime = Constant.RespawnTime
 					room.Npcs.Npcs[n] = npc
 					break
 				}

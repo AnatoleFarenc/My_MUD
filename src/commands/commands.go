@@ -12,6 +12,7 @@ package commands
         "mud/src/constant"
         "mud/src/parsing"
         "mud/src/structure"
+		"time"
     )
 
 
@@ -205,6 +206,30 @@ func Talk(conf *Structure.World, player_id string, target string) string {
 		quest, started := pl.Quest.Quests[npc.QuestID]
 		if !started {
 			return strings.Join(npc.Dialogue["quest_offer"], "\n")
+		}else {
+			i := 0
+			for j, obj := range quest.Objectives{
+				switch obj.Type{
+					case "deliver_item":
+						_, ok := pl.Inventory.Items[obj.ItemID]
+						if !ok ||  pl.Inventory.Items[obj.ItemID].Count < obj.Count || obj.Done{
+							break
+						}
+						if pl.Inventory.Items[obj.ItemID].Count == obj.Count {
+							delete(pl.Inventory.Items, obj.ItemID)
+						}else if pl.Inventory.Items[obj.ItemID].Count > obj.Count {
+							it := pl.Inventory.Items[obj.ItemID]
+							it.Count -= obj.Count
+							pl.Inventory.Items[obj.ItemID] = it
+						}
+						obj.Done = true
+				}
+				if obj.Done {i++}
+				quest.Objectives[j] = obj
+			}
+			if i == len(quest.Objectives) {quest.Finished = true}
+			pl.Quest.Quests[npc.QuestID] = quest
+			
 		}
 		allDone := quest.Finished
 		if !allDone && len(quest.Objectives) > 0 {
@@ -334,6 +359,7 @@ func Attack(conf *Structure.World, player_id string, target string) string {
 	if damage >= npc.Stats.Hp {
 		npc.Alive = false
 		npc.Stats.Hp = 0
+		npc.Dtime = time.Now().Add(time.Duration(npc.Rtime) * time.Second)
 		for _, drop := range npc.Drops{
 			pl.C_room.Items[drop] = Structure.RoomDrop{
 			Item: conf.Data_game.Items.Items[drop],
@@ -364,4 +390,17 @@ func Attack(conf *Structure.World, player_id string, target string) string {
 
 func Status(conf *Structure.World, player_id string) string {
 	return fmt.Sprintf("[ %d / %d ]", conf.List_play[player_id].Health, Constant.Max_health_player)
+}
+
+func Respawn(conf *Structure.World) {
+	for _, room := range conf.Data_game.Rooms.Rooms {
+		for id_npc, npc := range room.Npcs.Npcs {
+			remaining := time.Until(npc.Dtime)
+			if !npc.Alive && remaining <= 0 {
+				npc.Alive = true
+				npc.Stats.Hp = npc.Maxhp
+				room.Npcs.Npcs[id_npc] = npc
+			}
+		}
+	}
 }

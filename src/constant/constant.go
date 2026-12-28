@@ -11,3 +11,4 @@ var Spawn_room = "loc.start"
 var Max_health_player = 100
 var Blocked_char = "D#"
 var Dir = []string{"east", "south", "west", "north", "northeast", "southeast", "northwest", "southwest"}
+var RespawnTime = 30
