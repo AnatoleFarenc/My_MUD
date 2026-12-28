@@ -36,6 +36,7 @@ document.addEventListener("keyup", ev => {
 window.addEventListener("blur", () => { held.length = 0; });
 
 setInterval(() => {
+  if (document.body.classList.contains("nowalk")) return;
   if (turnWait > 0) turnWait--;
   if (held.length === 0) return;
 

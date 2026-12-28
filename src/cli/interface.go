@@ -1,11 +1,11 @@
 package cli
 
 import (
+	"strings"
 	"tap/src/protocol"
 	"tap/src/view"
 	"tap/src/world"
 	"time"
-	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"

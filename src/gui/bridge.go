@@ -44,7 +44,7 @@ type Bridge struct {
 	subs  map[chan message]struct{}
 	self  string
 	scene Scene
-	over *message
+	over  *message
 }
 
 func New(link Link) *Bridge {
@@ -125,6 +125,12 @@ func (b *Bridge) handle(ev world.Event) {
 }
 
 func (b *Bridge) Run() {
+	if b.scene != nil {
+		b.mu.Lock()
+		first := b.state.WalkHere()
+		b.mu.Unlock()
+		b.link.Send(first)
+	}
 	for _, name := range []string{"LOOK", "INVENTORY", "STATUS", "WHO"} {
 		b.link.Send(world.Request{Name: name})
 	}

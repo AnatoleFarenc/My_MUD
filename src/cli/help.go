@@ -13,6 +13,8 @@ func (m model) helpLine() string {
 		s = "Enter send   Tab / Shift+Tab channel /cmd raw   Esc back to the game"
 	case m.focus == focusMenu:
 		s = "arrows move   Enter select   Esc back"
+	case m.world.state != nil && m.world.state.NoWalk:
+		s = "Space menu   Enter chat/cmd   Ctrl+C quit"
 	default:
 		s = "w a s d / arrows walk   q e turn   Space menu   Enter chat/cmd   Ctrl+C quit"
 	}

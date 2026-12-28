@@ -52,7 +52,14 @@ func (l *NetLink) readLoop() {
 		cmd := ""
 		switch msg.(type) {
 		case protocol.OKMsg, protocol.ErrMsg:
-			cmd = l.popPending()
+			_, isErr := msg.(protocol.ErrMsg)
+			var swallow bool
+			cmd, swallow = l.popReply(isErr)
+			if swallow {
+				l.emit(world.Notice{Text: "this server has no WALK: walking stays local, use MOVE to change room", Error: true})
+				l.emit(world.WalkUnsupported{})
+				continue
+			}
 		}
 		cmd, quiet := strings.CutPrefix(cmd, quietMark)
 		evs := translate(msg, cmd)

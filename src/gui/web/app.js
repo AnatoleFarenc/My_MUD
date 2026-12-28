@@ -113,6 +113,7 @@ document.addEventListener("keydown", ev => {
 });
 
 function refreshView() {
+  if (document.body.classList.contains("nowalk")) return;
   sceneImg.src = `/frame.png?cols=${FRAME_COLS}&rows=${FRAME_ROWS}&n=${++frameCount}`;
 }
 

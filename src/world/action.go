@@ -142,6 +142,8 @@ func (s *State) Apply(e Event) {
 		}
 	case RoomLooked:
 		s.Room = e.Room
+	case WalkUnsupported:
+		s.NoWalk = true
 	case VitalsUpdated:
 		s.HP, s.MaxHP, s.Condition = e.HP, e.MaxHP, e.Condition
 	case HPChanged:
@@ -168,4 +170,8 @@ func (s *State) Apply(e Event) {
 		s.Members = slices.DeleteFunc(slices.Clone(s.Members), func(n string) bool { return n == e.Name })
 	}
 
+}
+
+func (s *State) WalkHere() Request {
+	return Request{Name: "WALK", Args: []string{coord(s.Self.X), coord(s.Self.Y)}}
 }

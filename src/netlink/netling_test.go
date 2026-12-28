@@ -63,10 +63,10 @@ func TestPendingFollowsReplies(t *testing.T) {
 	l.Send(world.Request{Name: "TAKE", Args: []string{"k1"}})
 
 	for _, want := range []string{"LOOK", quietMark + "WHO", "TAKE", ""} {
-	if got, _ := l.popReply(false); got != want {
-		t.Fatalf("popReply() = %q, want %q", got, want)
+		if got, _ := l.popReply(false); got != want {
+			t.Fatalf("popReply() = %q, want %q", got, want)
+		}
 	}
-}
 }
 
 func TestDroppedLineIsNotPending(t *testing.T) {
@@ -262,5 +262,3 @@ func TestTalkGivesADialogue(t *testing.T) {
 		t.Fatalf("dialogue = %+v", got)
 	}
 }
-
-

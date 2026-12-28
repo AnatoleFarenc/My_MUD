@@ -11,6 +11,7 @@ type view struct {
 	Self      string   `json:"self"`
 	Members   []string `json:"members"`
 	Invites   []string `json:"invites"`
+	NoWalk    bool     `json:"noWalk"`
 }
 
 type roomView struct {
@@ -58,5 +59,6 @@ func (b *Bridge) snapshot() view {
 		Inventory: list(st.Inventory),
 		HP:        st.HP, MaxHP: st.MaxHP, Condition: st.Condition, Online: st.Online,
 		Group: st.Group, Self: b.self, Members: list(st.Members), Invites: list(st.Invites),
+		NoWalk: st.NoWalk,
 	}
 }

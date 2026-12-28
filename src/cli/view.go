@@ -18,21 +18,30 @@ const (
 	chatChrome    = 2
 	chatPad       = 2
 	hpBarWidth    = 10
-	dialogueRows = panelH - margePanelH - 2
-
+	dialogueRows  = panelH - margePanelH - 2
 )
+
+func (m model) menuZone(w, h int) string {
+	return lipgloss.NewStyle().
+		Width(w).
+		Height(h).
+		Render(lipgloss.JoinHorizontal(lipgloss.Top, m.viewMenu()...))
+}
 
 func (m model) viewLayout() string {
 	topH := m.height - panelH - helpH
 	chatW := max(minChatW, m.width/4)
 	viewW := m.width - chatW
-	textW := m.width - maxVisibleMenu*panelW - statusW
+	noView := m.world.state != nil && m.world.state.NoWalk
 
-	var viewBox string
-	if m.world.scene != nil && m.world.state != nil {
-		viewBox = box("", m.viewFrame(viewW, topH), viewW, topH, false)
-	} else {
-		viewBox = box("VIEW", "", viewW, topH, false)
+	var left string
+	switch {
+	case noView:
+		left = m.menuZone(viewW, topH)
+	case m.world.scene != nil && m.world.state != nil:
+		left = box("", m.viewFrame(viewW, topH), viewW, topH, false)
+	default:
+		left = box("VIEW", "", viewW, topH, false)
 	}
 	history := box("CHAT", m.chatView(topH-chatInputH-chatChrome, chatW-chatPad), chatW, topH-chatInputH, false)
 	channel := box("", m.channelLabel(), channelW, chatInputH, m.focus == focusChat)
@@ -41,16 +50,19 @@ func (m model) viewLayout() string {
 	chatCol := lipgloss.JoinVertical(lipgloss.Left,
 		history,
 		lipgloss.JoinHorizontal(lipgloss.Top, channel, input))
-	top := lipgloss.JoinHorizontal(lipgloss.Top, viewBox, chatCol)
+	top := lipgloss.JoinHorizontal(lipgloss.Top, left, chatCol)
 
-	menuPanels := m.viewMenu()
-	menuZone := lipgloss.NewStyle().
-		Width(maxVisibleMenu * panelW).
-		Height(panelH).
-		Render(lipgloss.JoinHorizontal(lipgloss.Top, menuPanels...))
-	text := box("LOG", m.journalView(panelH-journalChrome, textW-4), textW, panelH, false)
 	status := box("INFO", m.statusView(panelH-4, statusW-2), statusW, panelH, false)
-	bottom := lipgloss.JoinHorizontal(lipgloss.Top, menuZone, text, status)
+	var bottom string
+	if noView {
+		logW := m.width - statusW
+		logBox := box("LOG", m.journalView(panelH-journalChrome, logW-4), logW, panelH, false)
+		bottom = lipgloss.JoinHorizontal(lipgloss.Top, logBox, status)
+	} else {
+		textW := m.width - maxVisibleMenu*panelW - statusW
+		logBox := box("LOG", m.journalView(panelH-journalChrome, textW-4), textW, panelH, false)
+		bottom = lipgloss.JoinHorizontal(lipgloss.Top, m.menuZone(maxVisibleMenu*panelW, panelH), logBox, status)
+	}
 
 	return lipgloss.JoinVertical(lipgloss.Left, top, bottom, m.helpLine())
 }

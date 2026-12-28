@@ -87,5 +87,13 @@ function youColumn(s) {
 }
 
 function renderInfo(s) {
+  applyLayout(s.noWalk)
   document.getElementById("info-body").replaceChildren(roomColumn(s), youColumn(s));
+}
+
+function applyLayout(noWalk) {
+  document.body.classList.toggle("nowalk", noWalk);
+  const where = document.getElementById(noWalk ? "top" : "bottom");
+  const menu = document.getElementById("menu");
+  if (menu.parentElement !== where) where.prepend(menu);
 }

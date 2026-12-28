@@ -40,6 +40,13 @@ func (m model) statusRefresh() tea.Cmd {
 	return askQuiet(link, "STATUS")
 }
 
+func requestCmd(link Link, r world.Request) tea.Cmd {
+	return func() tea.Msg {
+		link.Send(r)
+		return nil
+	}
+}
+
 func (m model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tick(), statusTick()}
 	if m.link != nil {
@@ -50,6 +57,9 @@ func (m model) Init() tea.Cmd {
 			askCmd(m.link, "STATUS"),
 			askCmd(m.link, "WHO"),
 		)
+		if m.world.scene != nil && m.world.state != nil {
+			cmds = append(cmds, requestCmd(m.link, m.world.state.WalkHere()))
+		}
 	}
 	return tea.Batch(cmds...)
 }
@@ -73,6 +83,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if c, ok := msg.ev.(world.Chat); ok {
 			m.addChat(c)
+		}
+		if _, ok := msg.ev.(world.WalkUnsupported); ok {
+			m.focus = focusMenu
+			m.message = "Menu"
 		}
 		if d, ok := msg.ev.(world.Dialogue); ok {
 			m.dialogue = newDialogue(d.NPC, d.Text)

@@ -165,6 +165,11 @@ input {
 #dialogue-text { white-space: pre-wrap; }
 
 body { grid-template-rows: 5fr 2fr auto; }
+
 #bottom { grid-template-columns: 4fr 4fr 10fr; }
 
 #dialogue-text { max-height: 60vh; overflow: auto; }
+
+body.nowalk #view { display: none; }
+
+body.nowalk #bottom { grid-template-columns: 4fr 10fr; }

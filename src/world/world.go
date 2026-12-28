@@ -81,6 +81,7 @@ type State struct {
 	Group     string
 	Members   []string
 	Invites   []string
+	NoWalk    bool
 }
 
 type Dialogue struct {
