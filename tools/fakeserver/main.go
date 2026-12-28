@@ -9,6 +9,8 @@
 //	EVT ROOM POS bob 3.5 2.0
 //	EVT STATS players=5
 //
+// It also sends the positions of the items and NPCs (see entities.go).
+//
 // Lines starting with "!" are commands for the fake server itself: "!hurt 30"
 // takes 30 hit points from every client, "!heal 30" gives them back. Nothing is
 // sent to the clients, they see it with STATUS.
@@ -36,6 +38,7 @@ type room struct {
 	ID, Name, Description string
 	Exits                 map[string]string
 	Players, Items, NPCs  []string
+	Spot                  map[string][2]float64 // where each item and NPC stands (entities.go)
 }
 
 // newRooms builds a fresh copy of the little world, one per client, so that
@@ -59,6 +62,9 @@ func newRooms(ghost string) map[string]*room {
 	}
 	if ghost != "" { // a fake player who is always in the bakery
 		rooms["loc.bakery"].Players = []string{ghost}
+	}
+	for _, r := range rooms {
+		r.fillSpots()
 	}
 	return rooms
 }
@@ -190,6 +196,7 @@ func (c *client) handle(line string) (quit bool) {
 			Players: nonNil(append(slices.Clone(r.Players), c.srv.othersIn(c.room, c)...)), Items: nonNil(r.Items), NPCs: nonNil(r.NPCs),
 		}))
 		c.sendPositions()
+		c.sendEntities()
 	case "MOVE":
 		next, ok := r.Exits[strings.ToLower(strings.TrimSpace(args))]
 		if !ok {
@@ -212,6 +219,7 @@ func (c *client) handle(line string) (quit bool) {
 		r.Items = without(r.Items, id)
 		c.inventory = append(c.inventory, id)
 		c.send("OK taken=" + id)
+		c.send("EVT ROOM ITEM GONE " + id)
 	case "DROP":
 		id, ok := find(c.inventory, args)
 		if !ok {
@@ -220,7 +228,10 @@ func (c *client) handle(line string) (quit bool) {
 		}
 		c.inventory = without(c.inventory, id)
 		r.Items = append(r.Items, id)
+		at := c.dropSpot()
+		r.Spot[id] = at
 		c.send("OK dropped=" + id)
+		c.send(spawnLine("ITEM", id, at))
 	case "INVENTORY":
 		c.send(jsonLine(nonNil(c.inventory)))
 	case "USE":
@@ -321,6 +332,9 @@ func (c *client) attack(r *room, query string) {
 	c.send(jsonLine(map[string]any{
 		"attacker_hp": c.hp.Load(), "target_hp": c.targetHP[id], "damage": hitDamage, "status": status,
 	}))
+	if status == "victory" {
+		c.send("EVT ROOM NPC GONE " + id)
+	}
 }
 
 // quest: only the baker gives one, once.

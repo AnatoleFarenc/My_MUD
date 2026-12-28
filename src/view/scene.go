@@ -3,6 +3,7 @@ package view
 import (
 	"fmt"
 	"strings"
+	"path/filepath"
 
 	"tap/src/world"
 
@@ -22,19 +23,15 @@ const (
 )
 
 const (
+	npcHeight = 0.6
+	npcRadius = 0
+)
+
+const (
 	doorSprite = "../sprites/entities/door.png"
 	doorHeight = 0.8
 	doorRadius = 0
 )
-
-var itemSprites = map[string]string{"key": "../sprites/entities/key.png"}
-
-func spriteOf(kind string) string {
-	if f, ok := itemSprites[kind]; ok {
-		return f
-	}
-	return itemSprites["key"]
-}
 
 type Scene struct {
 	cfg        *rendu.Config
@@ -45,6 +42,7 @@ type Scene struct {
 	synced     bool
 	seen       uint64
 	managed    map[string]bool
+	sprites    spriteTable
 }
 
 func NewScene(pathConf string) (*Scene, error) {
@@ -62,7 +60,12 @@ func NewScene(pathConf string) (*Scene, error) {
 		return nil, fmt.Errorf("player sprite: %w", err)
 	}
 	delete(cfg.Entities, probeName)
-	return &Scene{cfg: cfg, m: m, cam: cfg.Camera.CamPos(), managed: map[string]bool{}}, nil
+	
+	sprites, err := loadSprites(filepath.Join(filepath.Dir(pathConf), spritesFile))
+	if err != nil {
+		return nil, fmt.Errorf("sprites table: %w", err)
+	}
+	return &Scene{cfg: cfg, m: m, cam: cfg.Camera.CamPos(), managed: map[string]bool{}, sprites: sprites}, nil
 }
 
 func playerEntity(p world.Position) rendu.Entity {
@@ -96,7 +99,12 @@ func (s *Scene) sync(state *world.State) {
 	for id, it := range state.Items {
 		name := "item:" + id
 		want[name] = true
-		s.place(name, spriteOf(it.Kind), itemHeight, itemRadius, it.Pos.X, it.Pos.Y)
+		s.place(name, s.sprites.itemSprite(id, it.Kind), itemHeight, itemRadius, it.Pos.X, it.Pos.Y)
+	}
+	for id, n := range state.NPCs {
+		name := "npc:" + id
+		want[name] = true
+		s.place(name, s.sprites.npcSprite(id, n.Kind), npcHeight, npcRadius, n.Pos.X, n.Pos.Y)
 	}
 	for id, d := range state.Doors {
 		name := "door:" + id
