@@ -227,20 +227,30 @@ func Talk(conf *Structure.World, player_id string, target string) string {
 				if obj.Done {i++}
 				quest.Objectives[j] = obj
 			}
-			if i == len(quest.Objectives) {quest.Finished = true}
-			pl.Quest.Quests[npc.QuestID] = quest
-			
-		}
-		allDone := quest.Finished
-		if !allDone && len(quest.Objectives) > 0 {
-			allDone = true
-			for _, obj := range quest.Objectives {
-				if !obj.Done {
-					allDone = false
-					break
+			if i == len(quest.Objectives) && !quest.Finished {
+				quest.Finished = true
+				if pl.C_room.Npcs.Npcs == nil {
+					pl.C_room.Npcs.Npcs = make(map[string]Structure.Npc)
+				}
+				for _, npcID := range quest.Reward.SpawnNpc {
+					if reward, ok := conf.Data_game.ListNpcs.Npcs[npcID]; ok {
+						reward.Alive = true
+						pl.C_room.Npcs.Npcs[npcID] = reward
+					}
+				}
+				for _, itemID := range quest.Reward.GiveItems {
+					if existing, ok := pl.Inventory.Items[itemID]; ok {
+						existing.Count++
+						pl.Inventory.Items[itemID] = existing
+					} else if baseItem, ok := conf.Data_game.Items.Items[itemID]; ok {
+						baseItem.Count = 1
+						pl.Inventory.Items[itemID] = baseItem
+					}
 				}
 			}
+			pl.Quest.Quests[npc.QuestID] = quest
 		}
+		allDone := quest.Finished
 		if allDone {
 			return strings.Join(npc.Dialogue["quest_complete"], "\n")
 		}

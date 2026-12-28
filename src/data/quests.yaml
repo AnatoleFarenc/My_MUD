@@ -19,7 +19,6 @@ quests:
     reward:
       spawn_npc:
         npc_id: "npc.her"
-        location: "loc.start"
       message: "The lake turns green, then shatters into color. Something rises from the water..."
 
   quests.promise_without_value:

@@ -81,7 +81,7 @@ type Objective struct {
 }
 
 type Reward struct {
-	SpawnNpc  map[string]string `yaml:"spawn_npc"`
+	SpawnNpc  []string 			`yaml:"spawn_npc"`
 	GiveItems []string          `yaml:"give_items,omitempty"`
 	Message   string            `yaml:"message"`
 }

@@ -128,14 +128,9 @@ func Validate(data *Structure.DataGame) error {
 				return fmt.Errorf("quest %q: objective for %q has invalid count %d", questID, obj.ItemID, obj.Count)
 			}
 		}
-		if len(quest.Reward.SpawnNpc) > 0 {
-			npcID := quest.Reward.SpawnNpc["npc_id"]
+		for _, npcID := range quest.Reward.SpawnNpc {
 			if _, ok := data.ListNpcs.Npcs[npcID]; !ok {
 				return fmt.Errorf("quest %q: reward spawn_npc references unknown npc %q", questID, npcID)
-			}
-			locID := quest.Reward.SpawnNpc["location"]
-			if _, ok := data.Rooms.Rooms[locID]; !ok {
-				return fmt.Errorf("quest %q: reward spawn_npc references unknown room %q", questID, locID)
 			}
 		}
 		for _, itemID := range quest.Reward.GiveItems {
