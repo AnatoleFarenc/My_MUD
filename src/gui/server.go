@@ -39,6 +39,7 @@ func (b *Bridge) Handler() http.Handler {
 	mux.Handle("GET /", http.FileServerFS(site))
 	mux.HandleFunc("GET /frame.png", b.handleFrame)
 	mux.HandleFunc("POST /action", b.handleAction)
+	mux.HandleFunc("POST /interact", b.handleInteract)
 
 	return mux
 }

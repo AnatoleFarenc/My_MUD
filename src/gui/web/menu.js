@@ -51,6 +51,15 @@ function renderCascade() {
   title.textContent = openView.title;
   cascade.appendChild(title);
 
+  if (openView.yesNo) {
+    addChoice("Yes", "", () => {
+      sendCommand("MOVE", [openView.exit]);
+      closeCascade();
+    });
+    addChoice("No", "", closeCascade);
+    return;
+  }
+  
   if (openView.subs) {
     for (const sub of openView.subs) {
       addChoice(sub.name, "", () => onSub(sub));
@@ -93,7 +102,7 @@ function onSub(sub) {
 }
 
 function onCommand(cmd) {
-  if (cmd.local) return;
+  if (cmd.local) { interact(); return; }
   if (cmd.sub) {
     toggle({ title: cmd.name, name: cmd.name, subs: cmd.sub });
   } else if (cmd.source) {
@@ -102,6 +111,21 @@ function onCommand(cmd) {
     closeCascade();
     sendCommand(cmd.name, []);
   }
+}
+
+
+function interact() {
+  closeCascade();
+  fetch("/interact", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+}
+
+function showConfirm(c) {
+  openView = { title: c.title, name: "MOVE", yesNo: true, exit: c.exit };
+  renderCascade();
 }
 
 document.addEventListener("keydown", ev => {

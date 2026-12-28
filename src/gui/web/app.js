@@ -92,6 +92,8 @@ es.addEventListener("ended", e => addLine("logp", "-- " + e.data, "error"));
 
 es.addEventListener("view", refreshView);
 
+es.addEventListener("confirm", e => showConfirm(JSON.parse(e.data)));
+
 function showChannel() {
   channelButton.textContent = channel;
 }

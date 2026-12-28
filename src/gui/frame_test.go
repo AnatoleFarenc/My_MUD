@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"reflect"
+	"time"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -192,5 +193,82 @@ func TestActionRouteChecksItsInput(t *testing.T) {
 				t.Fatalf("status %d, want %d", rec.Code, tc.code)
 			}
 		})
+	}
+}
+
+// nextMessage reads the next message of a subscription, with a limit of time.
+func nextMessage(t *testing.T, ch <-chan message) message {
+	t.Helper()
+	select {
+	case m := <-ch:
+		return m
+	case <-time.After(time.Second):
+		t.Fatal("no message")
+		return message{}
+	}
+}
+
+func TestInteractWithNothingNearby(t *testing.T) {
+	b := New(&fakeLink{}).WithScene(&fakeScene{})
+	ch, unsubscribe := b.subscribe()
+	defer unsubscribe()
+
+	b.interact()
+
+	m := nextMessage(t, ch)
+	if m.Kind != "log" || string(m.Data) != `{"text":"INTERACT: nothing within reach","error":true}` {
+		t.Fatalf("got %s %s", m.Kind, m.Data)
+	}
+}
+
+func TestInteractAsksBeforeGoingThroughADoor(t *testing.T) {
+	link := &fakeLink{}
+	b := New(link).WithScene(&fakeScene{}) // we stand at (3, 4)
+	b.state.Apply(world.DoorSpawned{ID: "door_south", Exit: "south", X: 3.5, Y: 4.5})
+	ch, unsubscribe := b.subscribe()
+	defer unsubscribe()
+
+	b.interact()
+
+	m := nextMessage(t, ch)
+	if m.Kind != "confirm" || string(m.Data) != `{"title":"Go south?","exit":"south"}` {
+		t.Fatalf("got %s %s", m.Kind, m.Data)
+	}
+	if len(link.sent) != 0 {
+		t.Fatalf("nothing may be sent before the answer, got %+v", link.sent)
+	}
+}
+
+func TestInteractTakesTheNearestItem(t *testing.T) {
+	link := &fakeLink{}
+	b := New(link).WithScene(&fakeScene{})
+	b.state.Apply(world.ItemSpawned{ID: "item.herbs", Kind: "key", X: 3.2, Y: 4})
+
+	b.interact()
+
+	want := []world.Request{
+		{Name: "TAKE", Args: []string{"item.herbs"}},
+		{Name: "LOOK", Silent: true},
+		{Name: "INVENTORY", Silent: true},
+	}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Fatalf("sent %+v, want %+v", link.sent, want)
+	}
+}
+
+func TestInteractRouteChecksItsOrigin(t *testing.T) {
+	h := New(&fakeLink{}).WithScene(&fakeScene{}).Handler()
+	for origin, code := range map[string]int{"": http.StatusNoContent, "http://evil.example": http.StatusForbidden} {
+		req := httptest.NewRequest("POST", "/interact", strings.NewReader("{}"))
+		req.Host = "127.0.0.1:8080"
+		req.Header.Set("Content-Type", "application/json")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != code {
+			t.Errorf("origin %q: status %d, want %d", origin, rec.Code, code)
+		}
 	}
 }

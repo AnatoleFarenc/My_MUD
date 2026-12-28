@@ -32,7 +32,7 @@ func (b *Bridge) act(a world.Action) {
 	b.mu.Unlock()
 
 	for _, r := range reqs {
-		b.link.Send(r)
+		b.send(r)
 	}
 	b.publish("view", struct{}{})
 }
