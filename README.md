@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by anfarenc, shapetit, devgarido.*
+*This project has been created as part of the 42 curriculum by anfarenc, shapetit, <login-david>.*
 
 # TAP — The Answer Protocol
 
@@ -95,8 +95,10 @@ Details for each program are in [Building and Running](#building-and-running).
 
 **How AI was used**
 
-We used an AI assistant as a tutor, and always as a helper, not as an author we do not understand.
+We used an AI assistant (Claude, by Anthropic) as a tutor and pair-programming partner, and always as a helper, not as an author we do not understand.
 
+- *Client side (anfarenc).* The assistant explained a concept first, then gave code in small pieces. The author typed it, ran it, read the errors and sent them back for correction. Subjects covered: the layering of `world` / `view` / `netlink` / `cli` / `gui`, concurrency in the network layer, the Bubble Tea model, the GUI bridge, unit tests, the fake server, the `WALK` detection.
+- *Reviews and explanations.* Line-by-line explanations of code the author wanted to master (for example the Server-Sent Events handler, the movement request flow), and review of edge cases (lock ordering, reply matching).
 - *Documentation.* A draft of this README was written with the assistant from the code and data of the repository, then checked and corrected by the team.
 - *Not delegated.* Design decisions (protocol extensions, what the clients show), tests on the real servers, and the final reading of everything that is submitted.
 
@@ -223,21 +225,32 @@ flowchart LR
 |---|---|
 | Walls, floor, ceiling, textures, start camera | the JSON config and the `.txt` map of the room |
 | Decor (table, pillar) | entities declared in the JSON config (local only, they block movement) |
-| Other players, items, doors | the server, through events |
-| Sprites | `player.png`, `key.png` (items, chosen by type), `door.png` |
+| Other players, items, NPCs | the server, through events |
+| Doors | the digits `1`-`8` of the room map (the digit gives the exit: `1` north, `3` east, `5` south...) |
+| Sprites | `door.png`, `player.png` and the table `assets/view/config/sprites.json` (see below) |
 
 Server-driven entities are not in the JSON config: `Scene.sync` creates them in
 the engine when the state changes, updates their position, and removes the ones
 that are no longer in the state. The decor of the config is never touched.
+
+**Sprites.** The server never sends a file name. It sends a type (`herbs`,
+`baker`), and the client chooses the picture with `sprites.json`: first the full
+id (`item.herbs`), then the id without its prefix, then the type, then
+`default`. A missing file falls back to a built-in table, so a server with new
+item types never breaks the view.
 
 **Movement.** The player has a free angle (`q` / `e` turn by 15°), a step is
 0.25 cell, and a point is walkable if the four corners of the player (radius
 0.25) are not in a wall. On a wall the player slides along it. Players do not
 block each other.
 
-**Doors.** A door is an entity announced by the server with the name of an exit.
-The player walks up to it (within 1.0 cell) and chooses `INTERACT`; the client
-asks for a confirmation and then sends the RFC command `MOVE <exit>`.
+**Doors.** Doors are part of the room map, not of the network protocol: a digit
+`1`-`8` in the `.txt` map is a gap in the wall (a cell without wall) and the
+client puts a door sprite there, named after the exit. The player walks up to it
+(within 1.0 cell) and chooses `INTERACT`; the client asks for a confirmation and
+then sends the RFC command `MOVE <exit>`. The distance is only a comfort of this
+client: the server accepts `MOVE <exit>` from anywhere, as the RFC says, so any
+client can play.
 
 ```mermaid
 sequenceDiagram
@@ -368,7 +381,7 @@ graph LR
 |---|---|---|---|
 | 1 | `WALK <x> <y>`: free movement inside a room. Never answered. | The RFC only has `MOVE` between rooms; a 3D view needs continuous positions. | A client detects it and plays with the menu only (see below). |
 | 2 | `EVT ROOM POS <name> <x> <y>`: position of a player. Sent to the others, and to the walker when the server refuses a `WALK`. | Other players move on screen, and the server stays the authority. | Players are not drawn. |
-| 3 | Entity events (proposed): `EVT ROOM ITEM SPAWN <id> <type> <x> <y>`, `EVT ROOM NPC SPAWN <id> <type> <x> <y>`, `EVT ROOM DOOR <id> <exit> <x> <y>`, `EVT ROOM ITEM GONE <id>`. | Sprites need positions. | Items, NPCs and doors are only in the lists, not in the 3D view. |
+| 3 | Entity events (proposed): `EVT ROOM ITEM SPAWN <id> <type> <x> <y>`, `EVT ROOM ITEM GONE <id>`, `EVT ROOM NPC SPAWN <id> <type> <x> <y>`, `EVT ROOM NPC GONE <id>`. Sent for every entity after each `LOOK` and when it changes (taken, dropped, killed). | `LOOK` only lists ids; sprites need positions. | Items and NPCs are only in the lists and menus, not in the 3D view. |
 | 4 | `USE <item>`: use an item of the inventory (reply `OK used=<id>`). | The RFC has no way to use a health potion. | `ERR` shown in the journal; nothing else breaks. |
 | 5 | Coordinates: `x` is the column and `y` the row of the room map; the centre of a cell is `(index + 0.5)`. | One convention for server, clients and world data. | — |
 
