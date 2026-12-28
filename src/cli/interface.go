@@ -5,6 +5,7 @@ import (
 	"tap/src/view"
 	"tap/src/world"
 	"time"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -19,8 +20,9 @@ type Link interface {
 type worldEventMsg struct{ ev world.Event }
 
 type dialogueModel struct {
-	npc  string
-	text string
+	npc   string
+	lines []string
+	page  int
 }
 
 func waitEvent(ch <-chan world.Event) tea.Cmd {
@@ -138,4 +140,22 @@ func (m model) viewMenu() []string {
 	}
 	startVisible := max(0, len(panels)-maxVisibleMenu)
 	return panels[startVisible:]
+}
+
+func newDialogue(npc, text string) *dialogueModel {
+	wrapped := lipgloss.NewStyle().Width(panelW - margePanelW - 2).Render(text)
+	var lines []string
+	for _, l := range strings.Split(wrapped, "\n") {
+		lines = append(lines, strings.TrimRight(l, " "))
+	}
+	return &dialogueModel{npc: npc, lines: lines}
+}
+
+func (d *dialogueModel) pages() int {
+	return (len(d.lines) + dialogueRows - 1) / dialogueRows
+}
+
+func (d *dialogueModel) current() []string {
+	start := d.page * dialogueRows
+	return d.lines[start:min(start+dialogueRows, len(d.lines))]
 }

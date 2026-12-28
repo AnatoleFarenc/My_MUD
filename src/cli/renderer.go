@@ -79,5 +79,17 @@ func renderConfirm(c *confirmModel) string {
 }
 
 func renderDialogue(d *dialogueModel) string {
-	return box(d.npc, d.text+"\n\n[any key]", panelW, panelH, true)
+	rows := d.current()
+	for len(rows) < dialogueRows {
+		rows = append(rows, "")
+	}
+	footer := "[any key] close"
+	if n := d.pages(); n > 1 {
+		action := "next"
+		if d.page == n-1 {
+			action = "close"
+		}
+		footer = fmt.Sprintf("%d/%d  [enter] %s", d.page+1, n, action)
+	}
+	return box(d.npc, strings.Join(append(rows, footer), "\n"), panelW, panelH, true)
 }

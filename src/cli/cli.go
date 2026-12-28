@@ -75,7 +75,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.addChat(c)
 		}
 		if d, ok := msg.ev.(world.Dialogue); ok {
-			m.dialogue = &dialogueModel{npc: d.NPC, text: d.Text}
+			m.dialogue = newDialogue(d.NPC, d.Text)
 		}
 		if _, ok := msg.ev.(world.SessionEnded); ok {
 			return m, tea.Quit

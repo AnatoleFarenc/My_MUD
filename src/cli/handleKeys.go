@@ -88,7 +88,7 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, tea.Quit
 	}
 	if m.dialogue != nil {
-		m.dialogue = nil
+		m.handleDialogueKey(key)
 		return m, nil
 	}
 	if m.confirm != nil {
@@ -142,6 +142,22 @@ func (m model) handleConfirm(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.cancelConfirm()
 	}
 	return m, nil
+}
+
+func (m *model) handleDialogueKey(key tea.KeyMsg) {
+	d := m.dialogue
+	switch key.String() {
+	case "up", "k":
+		d.page = max(0, d.page-1)
+	case "esc", "q":
+		m.dialogue = nil
+	default: // enter, space, down, anything else
+		if d.page >= d.pages()-1 {
+			m.dialogue = nil
+		} else {
+			d.page++
+		}
+	}
 }
 
 func (m *model) acceptConfirm() tea.Cmd {

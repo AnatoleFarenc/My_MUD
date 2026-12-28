@@ -18,6 +18,8 @@ const (
 	chatChrome    = 2
 	chatPad       = 2
 	hpBarWidth    = 10
+	dialogueRows = panelH - margePanelH - 2
+
 )
 
 func (m model) viewLayout() string {
