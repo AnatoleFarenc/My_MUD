@@ -1,6 +1,7 @@
 package view
 
 import (
+	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
@@ -101,5 +102,75 @@ func TestEnterRoomChangesTheMap(t *testing.T) {
 	}
 	if col.Walkable(10.5, 1.5) {
 		t.Error("the collider still reads the old map")
+	}
+}
+
+// writeLook writes config_<name>.json in dir: the default config with another
+// wall texture, and without "map" and "camera" (the code gives both).
+func writeLook(t *testing.T, dir, name string) {
+	t.Helper()
+	data, err := os.ReadFile(testConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c map[string]any
+	if err := json.Unmarshal(data, &c); err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Dir(testConfig)
+	abs := func(p string) string { a, _ := filepath.Abs(filepath.Join(base, p)); return a }
+	c["floor"] = abs(c["floor"].(string))
+	c["ceiling"] = abs(c["ceiling"].(string))
+	tiles := c["tiles"].(map[string]any)
+	for char, def := range tiles {
+		d := def.(map[string]any)
+		if _, ok := d["wall"].(string); ok {
+			d["wall"] = abs("../sprites/textures/plafond.png") // another picture than mur.png
+		}
+		tiles[char] = d
+	}
+	delete(c, "map")
+	delete(c, "camera")
+	out, _ := json.Marshal(c)
+	if err := os.WriteFile(filepath.Join(dir, "config_"+name+".json"), out, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEachRoomCanHaveItsOwnLook(t *testing.T) {
+	s, err := NewScene(testConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	maps, confs := t.TempDir(), t.TempDir()
+	m := "#####\n#...#\n#...#\n##5##\n"
+	for _, n := range []string{"red", "plain", "broken"} {
+		os.WriteFile(filepath.Join(maps, n+".txt"), []byte(m), 0o644)
+	}
+	writeLook(t, confs, "red")
+	os.WriteFile(filepath.Join(confs, "config_broken.json"), []byte("{oops"), 0o644)
+	s.mapsDir, s.confDir = maps, confs
+	s.managed["item:old"] = true // a sprite placed in the look we leave
+
+	s.EnterRoom("loc.red", "south")
+	if s.cfg == s.base {
+		t.Fatal("loc.red has a config file of its own, the scene must use it")
+	}
+	if len(s.managed) != 0 {
+		t.Errorf("the sprites of the old look must be forgotten: %v", s.managed)
+	}
+	red := s.cfg
+
+	s.EnterRoom("loc.plain", "south")
+	if s.cfg != s.base {
+		t.Error("a room without config file uses the default look")
+	}
+	s.EnterRoom("loc.broken", "south")
+	if s.cfg != s.base || s.room != "loc.broken" {
+		t.Error("a config file that cannot be read must be ignored, the room still loads")
+	}
+	s.EnterRoom("loc.red", "south")
+	if s.cfg != red {
+		t.Error("a look is loaded once and then kept")
 	}
 }

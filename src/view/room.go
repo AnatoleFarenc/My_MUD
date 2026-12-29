@@ -46,14 +46,21 @@ func (s *Scene) EnterRoom(roomID, entry string) []world.Event {
 	if !ok {
 		return nil
 	}
-	m, err := s.cfg.LoadMap(file)
+	name := strings.TrimSuffix(filepath.Base(file), ".txt")
+	cfg := s.lookOf(name)
+	m, err := cfg.LoadMap(file)
+	if err != nil && cfg != s.base {
+		cfg = s.base
+		m, err = cfg.LoadMap(file)
+	}
 	if err != nil {
 		return nil
 	}
+	s.useConfig(cfg)
 	s.m = m
 	s.synced = false
 
-	pos, angle := arrival(m, entry, func(x, y float64) bool { return s.cfg.Walkable(m, x, y) })
+	pos, angle := arrival(m, entry, func(x, y float64) bool { return cfg.Walkable(m, x, y) })
 	evs := []world.Event{
 		world.DoorsCleared{},
 		world.SelfMoved{X: pos.X, Y: pos.Y},
@@ -61,7 +68,6 @@ func (s *Scene) EnterRoom(roomID, entry string) []world.Event {
 	}
 	return append(evs, doorEvents(m)...)
 }
-
 
 func arrival(m rendu.Map, entry string, walkable func(x, y float64) bool) (world.Position, float64) {
 	if digit, ok := doorDigit[entry]; ok {
@@ -97,4 +103,30 @@ func inside(m rendu.Map, x, y int) bool {
 func isDoor(c byte) bool {
 	_, ok := doorDirs[c]
 	return ok
+}
+
+func (s *Scene) lookOf(name string) *rendu.Config {
+	if cfg, ok := s.looks[name]; ok {
+		return cfg
+	}
+	cfg := s.base
+	file := filepath.Join(s.confDir, "config_"+name+".json")
+	if _, err := os.Stat(file); err == nil {
+		if own, err := rendu.LoadConfig(file); err == nil {
+			cfg = own
+		}
+	}
+	s.looks[name] = cfg
+	return cfg
+}
+
+func (s *Scene) useConfig(cfg *rendu.Config) {
+	if cfg == s.cfg {
+		return
+	}
+	for name := range s.managed {
+		delete(s.cfg.Entities, name)
+	}
+	clear(s.managed)
+	s.cfg = cfg
 }

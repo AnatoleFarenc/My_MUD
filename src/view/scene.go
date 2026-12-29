@@ -45,6 +45,9 @@ type Scene struct {
 	sprites    spriteTable
 	mapsDir    string
 	room       string
+	base       *rendu.Config
+	confDir    string
+	looks      map[string]*rendu.Config
 }
 
 func NewScene(pathConf string) (*Scene, error) {
@@ -67,7 +70,9 @@ func NewScene(pathConf string) (*Scene, error) {
 	if err != nil {
 		return nil, fmt.Errorf("sprites table: %w", err)
 	}
-	return &Scene{cfg: cfg, m: m, cam: cfg.Camera.CamPos(), managed: map[string]bool{}, sprites: sprites, mapsDir: filepath.Dir(cfg.Map)}, nil
+	return &Scene{cfg: cfg, m: m, cam: cfg.Camera.CamPos(), managed: map[string]bool{},
+	sprites: sprites, mapsDir: filepath.Dir(cfg.Map), base: cfg,
+	confDir: filepath.Dir(pathConf), looks: map[string]*rendu.Config{}}, nil
 }
 
 func playerEntity(p world.Position) rendu.Entity {
