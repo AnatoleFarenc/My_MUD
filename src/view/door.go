@@ -9,6 +9,10 @@ var doorDirs = map[byte]string{
 	'5': "south", '6': "southwest", '7': "west", '8': "northwest",
 }
 
+type DoorsCleared struct{}
+
+func (DoorsCleared) isEvent() {}
+
 func doorEvents(m []string) []world.Event {
 	var evs []world.Event
 	for y, line := range m {

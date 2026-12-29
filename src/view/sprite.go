@@ -1,6 +1,5 @@
-
 package view
- 
+
 import (
 	"encoding/json"
 	"errors"

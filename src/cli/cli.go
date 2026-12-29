@@ -97,6 +97,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.world.state != nil {
 			m.world.state.Apply(msg.ev)
 		}
+		moved := false
+		if id, ok := world.RoomOf(msg.ev); ok && m.world.state != nil && m.world.scene != nil {
+			evs := m.world.scene.EnterRoom(id, m.world.state.Entry)
+			for _, ev := range evs {
+				m.world.state.Apply(ev)
+			}
+			moved = len(evs) > 0
+		}
 		if m.link == nil {
 			return m, nil
 		}
@@ -104,8 +112,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if _, ok := msg.ev.(world.RoomChanged); ok {
 			cmds = append(cmds, lookCmd(m.link))
 		}
-		if _, ok := msg.ev.(world.ItemUsed); ok {
-			cmds = append(cmds, askQuiet(m.link, "INVENTORY"), askQuiet(m.link, "STATUS"))
+		if moved {
+			cmds = append(cmds, requestCmd(m.link, m.world.state.WalkHere()))
 		}
 		return m, tea.Batch(cmds...)
 	case statusTickMsg:

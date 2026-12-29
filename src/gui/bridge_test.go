@@ -269,3 +269,34 @@ func TestSnapshotKnowsWhoWeAre(t *testing.T) {
 		t.Fatalf("self %q, want anate", got)
 	}
 }
+
+type roomScene struct {
+	fakeScene
+	room, entry string
+}
+
+func (s *roomScene) EnterRoom(room, entry string) []world.Event {
+	s.room, s.entry = room, entry
+	return []world.Event{world.SelfMoved{X: 7, Y: 8}}
+}
+
+func TestChangingRoomEntersTheNewMap(t *testing.T) {
+	link := &fakeLink{}
+	scene := &roomScene{}
+	b := New(link).WithScene(scene)
+	b.handle(world.RoomLooked{Room: world.Room{ID: "loc.a", Exits: map[string]string{"north": "loc.b"}}})
+	link.sent = nil
+
+	b.handle(world.RoomChanged{ID: "loc.b"})
+
+	if scene.room != "loc.b" || scene.entry != "south" {
+		t.Errorf("EnterRoom(%q, %q), want (loc.b, south)", scene.room, scene.entry)
+	}
+	if b.state.Self != (world.Position{X: 7, Y: 8}) {
+		t.Errorf("the events of the scene must reach the state, we stand at %v", b.state.Self)
+	}
+	want := []world.Request{{Name: "LOOK"}, {Name: "WALK", Args: []string{"7.00", "8.00"}}}
+	if !reflect.DeepEqual(link.sent, want) {
+		t.Errorf("sent %+v, want %+v", link.sent, want)
+	}
+}

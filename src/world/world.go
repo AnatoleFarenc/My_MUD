@@ -83,6 +83,7 @@ type State struct {
 	Invites   []string
 	NoWalk    bool
 	NPCs      map[string]NPC
+	Entry     string
 }
 
 type Dialogue struct {

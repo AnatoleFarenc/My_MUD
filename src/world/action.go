@@ -118,6 +118,7 @@ func (s *State) Apply(e Event) {
 		s.Inventory = without(s.Inventory, e.ID)
 		s.Room.Items = with(s.Room.Items, e.ID)
 	case RoomChanged:
+		s.Entry = entryDoor(s.Room.Exits, e.ID)
 		s.Room = Room{}
 		clear(s.Others)
 		clear(s.Items)
@@ -138,6 +139,11 @@ func (s *State) Apply(e Event) {
 			s.touch()
 		}
 		s.Room.NPCs = with(s.Room.NPCs, e.ID)
+	case DoorsCleared:
+		if len(s.Doors) > 0 {
+			clear(s.Doors)
+			s.touch()
+		}
 	case DoorSpawned:
 		d := Door{Exit: e.Exit, Pos: Position{X: e.X, Y: e.Y}}
 		if old, ok := s.Doors[e.ID]; !ok || old != d {

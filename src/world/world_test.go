@@ -461,3 +461,25 @@ func TestEntityEventsKeepTheRoomListsUpToDate(t *testing.T) {
 		t.Fatalf("lists = %v %v", s.Room.Items, s.Room.NPCs)
 	}
 }
+
+func TestRoomChangedRemembersTheDoorWeCameThrough(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		exits map[string]string
+		to    string
+		want  string
+	}{
+		{"north exit, we arrive by the south door", map[string]string{"north": "loc.b", "south": "loc.a"}, "loc.b", "south"},
+		{"diagonal", map[string]string{"northeast": "loc.b"}, "loc.b", "southwest"},
+		{"unknown room", map[string]string{"north": "loc.b"}, "loc.zzz", ""},
+		{"two exits to the same room: always the same one", map[string]string{"west": "loc.b", "east": "loc.b"}, "loc.b", "west"},
+		{"never looked at the room", nil, "loc.b", ""},
+	} {
+		s := NewState(nil)
+		s.Room = Room{ID: "loc.a", Exits: c.exits}
+		s.Apply(RoomChanged{ID: c.to})
+		if s.Entry != c.want {
+			t.Errorf("%s: Entry = %q, want %q", c.name, s.Entry, c.want)
+		}
+	}
+}

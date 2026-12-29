@@ -68,7 +68,8 @@ func TestFrameImageRefusesBadFrames(t *testing.T) {
 // fakeScene renders a flat 2x1 frame and remembers what it was asked.
 type fakeScene struct{ cols, rows int }
 
-func (s *fakeScene) Collider() world.Collider { return nil }
+func (s *fakeScene) EnterRoom(string, string) []world.Event { return nil }
+func (s *fakeScene) Collider() world.Collider               { return nil }
 func (s *fakeScene) Start() []world.Event {
 	return []world.Event{world.SelfMoved{X: 3, Y: 4}}
 }

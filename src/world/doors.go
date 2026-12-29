@@ -12,6 +12,10 @@ type DoorSpawned struct {
 
 func (DoorSpawned) isEvent() {}
 
+type DoorsCleared struct{}
+
+func (DoorsCleared) isEvent() {}
+
 type TargetKind int
 
 const (

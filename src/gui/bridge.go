@@ -35,6 +35,7 @@ type Scene interface {
 	Collider() world.Collider
 	Start() []world.Event
 	Frame(cols, rows int, state *world.State) string
+	EnterRoom(roomID, entry string) []world.Event
 }
 
 type Bridge struct {
@@ -112,6 +113,17 @@ func (b *Bridge) handle(ev world.Event) {
 
 	b.mu.Lock()
 	b.state.Apply(ev)
+	var arrived *world.Request
+	if id, ok := world.RoomOf(ev); ok && b.scene != nil {
+		evs := b.scene.EnterRoom(id, b.state.Entry)
+		for _, e := range evs {
+			b.state.Apply(e)
+		}
+		if len(evs) > 0 {
+			here := b.state.WalkHere()
+			arrived = &here
+		}
+	}
 	b.mu.Unlock()
 	b.publish("state", b.snapshot())
 
@@ -121,6 +133,9 @@ func (b *Bridge) handle(ev world.Event) {
 	case world.ItemUsed:
 		b.link.Send(world.Request{Name: "INVENTORY", Silent: true})
 		b.link.Send(world.Request{Name: "STATUS", Silent: true})
+	}
+	if arrived != nil {
+		b.link.Send(*arrived)
 	}
 }
 

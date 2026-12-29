@@ -2,8 +2,8 @@ package view
 
 import (
 	"fmt"
-	"strings"
 	"path/filepath"
+	"strings"
 
 	"tap/src/world"
 
@@ -43,6 +43,8 @@ type Scene struct {
 	seen       uint64
 	managed    map[string]bool
 	sprites    spriteTable
+	mapsDir    string
+	room       string
 }
 
 func NewScene(pathConf string) (*Scene, error) {
@@ -60,12 +62,12 @@ func NewScene(pathConf string) (*Scene, error) {
 		return nil, fmt.Errorf("player sprite: %w", err)
 	}
 	delete(cfg.Entities, probeName)
-	
+
 	sprites, err := loadSprites(filepath.Join(filepath.Dir(pathConf), spritesFile))
 	if err != nil {
 		return nil, fmt.Errorf("sprites table: %w", err)
 	}
-	return &Scene{cfg: cfg, m: m, cam: cfg.Camera.CamPos(), managed: map[string]bool{}, sprites: sprites}, nil
+	return &Scene{cfg: cfg, m: m, cam: cfg.Camera.CamPos(), managed: map[string]bool{}, sprites: sprites, mapsDir: filepath.Dir(cfg.Map)}, nil
 }
 
 func playerEntity(p world.Position) rendu.Entity {
