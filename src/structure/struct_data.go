@@ -1,9 +1,8 @@
-
-package Structure
+package structure
 
 import (
-		"time"
-    )
+	"time"
+)
 
 type DataGame struct {
 	Items    Items
@@ -18,13 +17,13 @@ type Items struct {
 
 type Item struct {
 	Name        string           `yaml:"name"`
-	Equipable	bool			 `yaml:"equipable"`
+	Equipable   bool             `yaml:"equipable"`
 	Description string           `yaml:"description"`
 	Obtainable  bool             `yaml:"obtainable"`
 	Target      string           `yaml:"target,omitempty"`
 	Effect      []map[string]int `yaml:"effect,omitempty"`
 	Get         string           `yaml:"get,omitempty"`
-	Count		int
+	Count       int
 }
 
 type ListNpcs struct {
@@ -33,9 +32,9 @@ type ListNpcs struct {
 
 type Npc struct {
 	Name        string               `yaml:"name"`
-	Natural		bool				 `yaml:"natural"`
-	Hostile		bool				 `yaml:"hostile"`
-	Maxhp		int					 `yaml:"maxhp"`
+	Natural     bool                 `yaml:"natural"`
+	Hostile     bool                 `yaml:"hostile"`
+	Maxhp       int                  `yaml:"maxhp"`
 	Loc         []string             `yaml:"loc"`
 	Pos         [][]float32          `yaml:"pos"`
 	Role        string               `yaml:"role"`
@@ -45,9 +44,9 @@ type Npc struct {
 	Dialogue    map[string][]string  `yaml:"dialogue"`
 	Drops       []string             `yaml:"drops"`
 	Selling     []map[string]Selling `yaml:"selling"`
-	Alive 		bool
-	Rtime		int
-	Dtime		time.Time
+	Alive       bool
+	Rtime       int
+	Dtime       time.Time
 }
 
 type Selling struct {
@@ -70,20 +69,20 @@ type Quest struct {
 	Description string      `yaml:"description"`
 	Objectives  []Objective `yaml:"objectives"`
 	Reward      Reward      `yaml:"reward"`
-	Finished	bool
+	Finished    bool
 }
 
 type Objective struct {
 	Type   string `yaml:"type"`
 	ItemID string `yaml:"item_id"`
 	Count  int    `yaml:"count"`
-	Done   bool	  `yaml:"done"`
+	Done   bool   `yaml:"done"`
 }
 
 type Reward struct {
-	SpawnNpc  []string 			`yaml:"spawn_npc"`
-	GiveItems []string          `yaml:"give_items,omitempty"`
-	Message   string            `yaml:"message"`
+	SpawnNpc  []string `yaml:"spawn_npc"`
+	GiveItems []string `yaml:"give_items,omitempty"`
+	Message   string   `yaml:"message"`
 }
 
 type Rooms struct {
@@ -91,16 +90,16 @@ type Rooms struct {
 }
 
 type Room struct {
-	Name        string            `yaml:"name"`
-	Description string            `yaml:"description"`
-	SafeZone    bool              `yaml:"safe_zone"`
-	Player_in	[]Player		  `yaml:"player_in"`
+	Name        string               `yaml:"name"`
+	Description string               `yaml:"description"`
+	SafeZone    bool                 `yaml:"safe_zone"`
+	PlayerIn    []Player             `yaml:"player_in"`
 	Exits       map[string]string    `yaml:"exits"`
 	PosExits    map[string][]float32 `yaml:"pos_exits"`
 	Spawns      []Spawn              `yaml:"spawns"`
 	Items       map[string]RoomDrop
-	N_item		int
-	Npcs		ListNpcs
+	NItem       int
+	Npcs        ListNpcs
 }
 
 type Spawn struct {
@@ -109,7 +108,7 @@ type Spawn struct {
 }
 
 type RoomDrop struct {
-	Item 	Item
-	Count  	int
-	Pos 	[]float32
+	Item  Item
+	Count int
+	Pos   []float32
 }

@@ -1,14 +1,14 @@
 package commands
 
-    import (
-		"math"
-        "mud/src/structure"
-    )
+import (
+	"math"
+	"mud/src/structure"
+)
 
-func InRange(conf *Structure.World, pl Structure.Player, npc Structure.Npc) bool {
+func InRange(conf *structure.World, pl structure.Player, npc structure.Npc) bool {
 	inRoom := false
 	for _, locID := range npc.Loc {
-		if conf.Data_game.Rooms.Rooms[locID] == pl.C_room {
+		if conf.DataGame.Rooms.Rooms[locID] == pl.CurrentRoom {
 			inRoom = true
 			break
 		}

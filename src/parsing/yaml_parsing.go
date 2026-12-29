@@ -1,23 +1,23 @@
-package Parsing
+package parsing
 
 import (
 	"fmt"
 	"log"
-	Constant "mud/src/constant"
+	"mud/src/constant"
 	"mud/src/structure"
 	"os"
 
 	"gopkg.in/yaml.v3"
 )
 
-func GetMonster(rooms Structure.Rooms, npcs Structure.ListNpcs) Structure.Rooms {
+func GetMonster(rooms structure.Rooms, npcs structure.ListNpcs) structure.Rooms {
 	for k, room := range rooms.Rooms {
-		room.Npcs.Npcs = make(map[string]Structure.Npc)
+		room.Npcs.Npcs = make(map[string]structure.Npc)
 		for n, npc := range npcs.Npcs {
-			for _, l := range npc.Loc{
-				if l == k && npc.Natural{
+			for _, l := range npc.Loc {
+				if l == k && npc.Natural {
 					npc.Alive = true
-					npc.Rtime = Constant.RespawnTime
+					npc.Rtime = constant.RespawnTime
 					room.Npcs.Npcs[n] = npc
 					break
 				}
@@ -27,7 +27,7 @@ func GetMonster(rooms Structure.Rooms, npcs Structure.ListNpcs) Structure.Rooms 
 	return rooms
 }
 
-func GetContent(paths []string, conf *Structure.DataGame) {
+func GetContent(paths []string, conf *structure.DataGame) {
 	var raws [][]byte
 	for _, path := range paths {
 		data, err := os.ReadFile(path)
@@ -36,10 +36,10 @@ func GetContent(paths []string, conf *Structure.DataGame) {
 		}
 		raws = append(raws, data)
 	}
-	item := Structure.Items{}
-	npc := Structure.ListNpcs{}
-	quests := Structure.Quests{}
-	rooms := Structure.Rooms{}
+	item := structure.Items{}
+	npc := structure.ListNpcs{}
+	quests := structure.Quests{}
+	rooms := structure.Rooms{}
 	errs := []error{
 		yaml.Unmarshal(raws[0], &item),
 		yaml.Unmarshal(raws[1], &npc),
@@ -58,7 +58,7 @@ func GetContent(paths []string, conf *Structure.DataGame) {
 	conf.Rooms = rooms
 }
 
-func Validate(data *Structure.DataGame) error {
+func Validate(data *structure.DataGame) error {
 	if len(data.Rooms.Rooms) == 0 {
 		return fmt.Errorf("world has no rooms")
 	}
