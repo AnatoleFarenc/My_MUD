@@ -193,9 +193,41 @@ func TestConfirmMenuKeys(t *testing.T) {
 
 func TestRenderConfirmShowsBothChoices(t *testing.T) {
 	out := renderConfirm(&confirmModel{title: "Go south?"})
+	
 	for _, want := range []string{"Go south?", "Yes", "No"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("%q missing in %q", want, out)
 		}
+	}
+}
+
+func TestFKeyTogglesTheFullScreen(t *testing.T) {
+	m := model{world: worldModel{state: world.NewState(nil)}}
+	m = press(t, m, "f")
+	if !m.fullscreen {
+		t.Fatal("f must give the whole terminal to the view")
+	}
+	m = press(t, m, " ")
+	if m.fullscreen || m.focus != focusMenu {
+		t.Fatalf("opening the menu must bring the panels back: fullscreen=%v focus=%v", m.fullscreen, m.focus)
+	}
+
+	m = model{world: worldModel{state: world.NewState(nil)}}
+	m = press(t, m, "f")
+	m = press(t, m, "f")
+	if m.fullscreen {
+		t.Fatal("f again must give the panels back")
+	}
+
+	nowalk := world.NewState(nil)
+	nowalk.Apply(world.WalkUnsupported{})
+	m = press(t, model{world: worldModel{state: nowalk}}, "f")
+	if m.fullscreen {
+		t.Fatal("without WALK there is no view to enlarge")
+	}
+
+	m = press(t, model{world: worldModel{state: world.NewState(nil)}, focus: focusChat}, "f")
+	if m.fullscreen {
+		t.Fatal("f typed in the chat is a letter, not a command")
 	}
 }

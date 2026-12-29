@@ -15,8 +15,10 @@ func (m model) helpLine() string {
 		s = "arrows move   Enter select   Esc back"
 	case m.world.state != nil && m.world.state.NoWalk:
 		s = "Space menu   Enter chat/cmd   Ctrl+C quit"
+	case m.fullscreenOn():
+		s = "w a s d / arrows walk   q e turn   f back to the panels   Space menu   Ctrl+C quit   Ctrl+- finer image"
 	default:
-		s = "w a s d / arrows walk   q e turn   Space menu   Enter chat/cmd   Ctrl+C quit"
+		s = "w a s d / arrows walk   q e turn   f full screen   Space menu.  Enter chat/cmd   Ctrl+C quit"
 	}
 	return lipgloss.NewStyle().
 		MaxWidth(m.width).

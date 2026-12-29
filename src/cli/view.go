@@ -28,7 +28,16 @@ func (m model) menuZone(w, h int) string {
 		Render(lipgloss.JoinHorizontal(lipgloss.Top, m.viewMenu()...))
 }
 
+func (m model) fullscreenOn() bool {
+	return m.fullscreen && m.confirm == nil && m.dialogue == nil &&
+		m.world.scene != nil && m.world.state != nil && !m.world.state.NoWalk
+}	
+
 func (m model) viewLayout() string {
+	if m.fullscreenOn() {
+		frame := m.world.scene.Frame(m.width, m.height-helpH, m.world.state)
+		return lipgloss.JoinVertical(lipgloss.Left, frame, m.helpLine())
+	}
 	topH := m.height - panelH - helpH
 	chatW := max(minChatW, m.width/4)
 	viewW := m.width - chatW

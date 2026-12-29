@@ -35,6 +35,10 @@ func (m model) handleMenuKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) playerMove(key tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if key.String() == "f" && m.world.state != nil && !m.world.state.NoWalk {
+		m.fullscreen = !m.fullscreen
+		return m, nil
+	}
 	if act, ok := moveKeys[key.String()]; ok {
 		m.world.pending = act
 	}
@@ -93,6 +97,12 @@ func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	if m.confirm != nil {
 		return m.handleConfirm(key)
+	}
+	if m.fullscreen {
+		switch key.String() {
+		case " ", "enter", "esc":
+			m.fullscreen = false
+		}
 	}
 
 	prev := m.focus

@@ -92,6 +92,7 @@ type model struct {
 	height       int
 	quitDeadline time.Time
 	dialogue     *dialogueModel
+	fullscreen   bool 
 }
 
 var (
@@ -101,6 +102,7 @@ var (
 	selected = lipgloss.NewStyle().Background(bright).Foreground(lipgloss.Color("#000000")).Bold(true)
 	dim      = lipgloss.NewStyle().Foreground(grey)
 )
+
 
 func box(title, body string, w, h int, active bool) string {
 	border := ash
