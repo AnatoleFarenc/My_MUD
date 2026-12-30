@@ -89,7 +89,11 @@ func (m model) viewFrame(viewW, topH int) string {
 
 func (m model) handleKeys(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if key.String() == "ctrl+c" {
-		return m, tea.Quit
+		if m.link == nil || !m.quitDeadline.IsZero() {
+			return m, tea.Quit
+		}
+		m.send(world.Request{Name: "QUIT"})
+		return m, nil
 	}
 	if m.dialogue != nil {
 		m.handleDialogueKey(key)

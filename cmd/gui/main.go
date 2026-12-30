@@ -7,11 +7,18 @@ import (
 	"net/http"
 	"os"
 	"time"
+	"context"
+	"errors"
+	"os/signal"
+	"syscall"
 
 	"tap/src/gui"
 	"tap/src/netlink"
 	"tap/src/view"
+	"tap/src/world"
 )
+
+const quitGrace = 300 * time.Millisecond
 
 func main() {
 	if err := run(); err != nil {
@@ -43,5 +50,22 @@ func run() error {
 
 	log.Printf("open http://%s in your browser", *listen)
 	srv := &http.Server{Addr: *listen, Handler: bridge.Handler(), ReadTimeout: 5 * time.Second}
-	return srv.ListenAndServe()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.ListenAndServe() }()
+
+	select {
+	case err := <-serveErr:
+		return err
+	case <-ctx.Done():
+	}
+
+	link.Send(world.Request{Name: "QUIT"})
+	time.Sleep(quitGrace)
+	if err := srv.Close(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }
