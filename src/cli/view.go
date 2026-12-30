@@ -31,7 +31,7 @@ func (m model) menuZone(w, h int) string {
 func (m model) fullscreenOn() bool {
 	return m.fullscreen && m.confirm == nil && m.dialogue == nil &&
 		m.world.scene != nil && m.world.state != nil && !m.world.state.NoWalk
-}	
+}
 
 func (m model) viewLayout() string {
 	if m.fullscreenOn() {

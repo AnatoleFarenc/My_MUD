@@ -13,7 +13,6 @@ type actionBody struct {
 	Clockwise bool   `json:"clockwise"`
 }
 
-
 func (a actionBody) action() (world.Action, bool) {
 	switch a.Type {
 	case "walk":

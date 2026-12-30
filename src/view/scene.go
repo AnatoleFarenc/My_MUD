@@ -71,8 +71,8 @@ func NewScene(pathConf string) (*Scene, error) {
 		return nil, fmt.Errorf("sprites table: %w", err)
 	}
 	return &Scene{cfg: cfg, m: m, cam: cfg.Camera.CamPos(), managed: map[string]bool{},
-	sprites: sprites, mapsDir: filepath.Dir(cfg.Map), base: cfg,
-	confDir: filepath.Dir(pathConf), looks: map[string]*rendu.Config{}}, nil
+		sprites: sprites, mapsDir: filepath.Dir(cfg.Map), base: cfg,
+		confDir: filepath.Dir(pathConf), looks: map[string]*rendu.Config{}}, nil
 }
 
 func playerEntity(p world.Position) rendu.Entity {

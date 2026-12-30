@@ -13,7 +13,7 @@ install:
 build:
 	mkdir -p bin
 	$(GO) build -o bin/server ./cmd/server
-	$(GO) build -o bin/client ./src
+	$(GO) build -o bin/client ./cmd/cli
 	$(GO) build -o bin/client-gui ./cmd/gui
 
 run-server:

@@ -2,13 +2,11 @@ package cli
 
 import (
 	"fmt"
-	"flag"
-	"os"
-	
-	"tap/src/sim"
+
 	"tap/src/netlink"
-	"tap/src/view"
 	"tap/src/protocol"
+	"tap/src/sim"
+	"tap/src/view"
 	"tap/src/world"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -25,22 +23,16 @@ func openLink(addr, name string) (Link, error) {
 	return l, nil
 }
 
-func Start() {
-	addr := flag.String("addr", "", "server address host:port (empty = local simulator)")
-	name := flag.String("name", "player", "username sent with CONNECT")
-	flag.Parse()
-
-	link, err := openLink(*addr, *name)
+func Run(addr, name string) error {
+	link, err := openLink(addr, name)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "connection failed:", err)
-		os.Exit(1)
+		return fmt.Errorf("connection failed: %w", err)
 	}
 	defer link.Close()
 
 	scene, err := view.NewScene(defaultConfig)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "view:", err)
-		os.Exit(1)
+		fmt.Errorf("view: %w", err)
 	}
 	state := world.NewState(scene.Collider())
 	for _, ev := range scene.Start() {
@@ -54,9 +46,6 @@ func Start() {
 			levels: []menuLevel{{items: commandMenu}},
 		},
 	}
-	if _, err := tea.NewProgram(initial, tea.WithAltScreen()).Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
-		os.Exit(1)
-	}
-
+	_, err = tea.NewProgram(initial, tea.WithAltScreen()).Run()
+	return err
 }
