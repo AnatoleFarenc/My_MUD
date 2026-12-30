@@ -32,7 +32,7 @@ func Run(addr, name string) error {
 
 	scene, err := view.NewScene(defaultConfig)
 	if err != nil {
-		fmt.Errorf("view: %w", err)
+		return fmt.Errorf("view: %w", err)
 	}
 	state := world.NewState(scene.Collider())
 	for _, ev := range scene.Start() {
