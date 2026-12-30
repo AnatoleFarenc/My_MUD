@@ -31,6 +31,18 @@ func TestModelWithoutLink(t *testing.T) {
 	}
 }
 
+func TestSessionEndedQuitsProgram(t *testing.T) {
+	m := model{world: worldModel{state: world.NewState(nil)}}
+
+	_, cmd := m.Update(worldEventMsg{ev: world.SessionEnded{}})
+	if cmd == nil {
+		t.Fatal("SessionEnded did not return a quit command")
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("SessionEnded command did not produce a quit message")
+	}
+}
+
 type fakeLink struct{ sent []world.Request }
 
 func (f *fakeLink) Send(r world.Request)       { f.sent = append(f.sent, r) }
@@ -193,7 +205,7 @@ func TestConfirmMenuKeys(t *testing.T) {
 
 func TestRenderConfirmShowsBothChoices(t *testing.T) {
 	out := renderConfirm(&confirmModel{title: "Go south?"})
-	
+
 	for _, want := range []string{"Go south?", "Yes", "No"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("%q missing in %q", want, out)

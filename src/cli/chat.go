@@ -97,3 +97,10 @@ func (m model) chatInputView(width int) string {
 	}
 	return string(r)
 }
+
+func (m model) channelLabel() string {
+	if strings.HasPrefix(string(m.chat.input), "/") {
+		return "RAW"
+	}
+	return m.chatScope()
+}

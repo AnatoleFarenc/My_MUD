@@ -20,10 +20,3 @@ func rawRequest(text string) (world.Request, bool) {
 	}
 	return req, true
 }
-
-func (m model) channelLabel() string {
-	if strings.HasPrefix(string(m.chat.input), "/") {
-		return "RAW"
-	}
-	return m.chatScope()
-}

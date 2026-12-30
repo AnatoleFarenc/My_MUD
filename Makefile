@@ -23,7 +23,7 @@ run-fakeserver:
 	$(GO) run ./tools/fakeserver
 
 run-client:
-	$(GO) run ./src -addr $(ADDR) -name $(NAME)
+	$(GO) run ./cmd/cli -addr $(ADDR) -name $(NAME)
 
 run-client-gui:
 	$(GO) run ./cmd/gui -addr $(ADDR) -name $(NAME) -listen $(LISTEN)
