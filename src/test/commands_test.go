@@ -3,236 +3,56 @@ package test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"mud/src/commands"
 	"mud/src/constant"
+	"mud/src/server"
 	"mud/src/structure"
 )
 
 func newTestWorld() *structure.World {
-	startRoom := &structure.Room{
-		Name:        "Lake Room",
-		Description: "A silent dungeon room centered around a still, pale lake.",
-		SafeZone:    true,
-		Exits: map[string]string{
-			"north": "loc.alley1",
-		},
-		PosExits: map[string][]float32{
-			"north": {2.4, 1.4},
-		},
-		Spawns: []structure.Spawn{
-			{NpcType: "npc.lake_presence", Count: 1},
-		},
-		Items: make(map[string]structure.RoomDrop),
-		Npcs:  structure.ListNpcs{Npcs: make(map[string]structure.Npc)},
-	}
-
-	alleyRoom := &structure.Room{
-		Name:        "The First Alley",
-		Description: "A dark alley lit by flickering grey torches.",
-		Exits: map[string]string{
-			"south": "loc.start",
-		},
-		PosExits: map[string][]float32{
-			"south": {4.4, 8.4},
-		},
-		Items: make(map[string]structure.RoomDrop),
-		Npcs:  structure.ListNpcs{Npcs: make(map[string]structure.Npc)},
-	}
-
-	lakeNpc := structure.Npc{
-		Name:    "Presence of the Lake",
-		Natural: true,
-		Hostile: false,
-		Alive:   true,
-		Loc:     []string{"loc.start"},
-		Pos:     [][]float32{{1.0, 3.0}, {4.0, 4.0}},
-		Role:    "quest_giver",
-		QuestID: "quests.path_of_grief",
-		Stats:   structure.Stats{Hp: 100, Hostile: false, Attack: 0},
-		Dialogue: map[string][]string{
-			"quest_offer":       {"Offer line 1", "Offer line 2"},
-			"quest_in_progress": {"Still waiting."},
-			"quest_complete":    {"Thank you."},
-		},
-	}
-
-	lostNpc := structure.Npc{
-		Name:    "The Lost One",
-		Natural: true,
-		Hostile: true,
-		Alive:   true,
-		Loc:     []string{"loc.alley1"},
-		Pos:     [][]float32{{2.0, 1.0}},
-		Role:    "enemy",
-		Stats:   structure.Stats{Hp: 40, Hostile: true, Attack: 10},
-		Drops:   []string{"item.health_potion"},
-		Dialogue: map[string][]string{
-			"default": {"Don't look at yourself."},
-		},
-	}
-
-	startRoom.Npcs.Npcs["npc.lake_presence"] = lakeNpc
-	alleyRoom.Npcs.Npcs["npc.the_lost"] = lostNpc
-
-	return &structure.World{
-		DataGame: structure.DataGame{
-			Items: structure.Items{
-				Items: map[string]structure.Item{
-					"item.health_potion": {
-						Name:        "Health Potion",
-						Equipable:   false,
-						Description: "Restores 30 HP.",
-						Obtainable:  true,
-						Target:      "player",
-						Effect:      []map[string]int{{"hp": 30}},
-					},
-					"item.white_chrysanthemums": {
-						Name:        "White Chrysanthemums",
-						Equipable:   false,
-						Description: "A fine sword.",
-						Obtainable:  true,
-						Target:      "player",
-						Effect:      []map[string]int{{"hp": -5}},
-						Get:         "item.red_chrysanthemums",
-					},
-					"item.red_chrysanthemums": {
-						Name:        "Red Chrysanthemums",
-						Equipable:   true,
-						Description: "A bloody blade.",
-						Obtainable:  true,
-						Target:      "monster",
-						Effect:      []map[string]int{{"hp": -30}},
-					},
-				},
-			},
-			ListNpcs: structure.ListNpcs{
-				Npcs: map[string]structure.Npc{
-					"npc.lake_presence": lakeNpc,
-					"npc.the_lost":      lostNpc,
-				},
-			},
-			Quests: structure.Quests{
-				Quests: map[string]structure.Quest{
-					"quests.path_of_grief": {
-						Title: "The Path Of Grief",
-						Giver: "npc.lake_presence",
-						Objectives: []structure.Objective{
-							{Type: "deliver_item", ItemID: "item.health_potion", Count: 1, Done: false},
-						},
-					},
-				},
-			},
-			Rooms: structure.Rooms{
-				Rooms: map[string]*structure.Room{
-					"loc.start":  startRoom,
-					"loc.alley1": alleyRoom,
-				},
-			},
-		},
-		ListPlay: make(map[string]structure.Player),
-	}
+	w := &structure.World{}
+	commands.LoadWorld(w)
+	return w
 }
 
 func TestLoadWorld(t *testing.T) {
-	tmp := t.TempDir()
+	w := newTestWorld()
 
-	itemsYAML := `items:
-  item.health_potion:
-    name: "Health Potion"
-    description: "Restores 30 HP."
-    obtainable: true
-    target: "player"
-    effect:
-      - hp: 30
-`
-	npcsYAML := `npcs:
-  npc.lake_presence:
-    name: "Presence of the Lake"
-    loc:
-      - "loc.start"
-    pos:
-      - [1.0, 3.0]
-    role: "quest_giver"
-    description: "A reflection."
-    quest_id: "quests.path_of_grief"
-    stats:
-      hp: 100
-      hostile: false
-    dialogue:
-      quest_offer:
-        - "Hello"
-`
-	questsYAML := `quests:
-  quests.path_of_grief:
-    title: "The Path Of Grief"
-    giver: "npc.lake_presence"
-    description: "Bring a potion."
-    objectives:
-      - type: "deliver_item"
-        item_id: "item.health_potion"
-        count: 1
-        done: false
-    reward:
-      message: "Done."
-`
-	roomsYAML := `rooms:
-  loc.start:
-    name: "Lake Room"
-    description: "A silent lake."
-    safe_zone: true
-    exits: {}
-    pos_exits: {}
-    spawns:
-      - npc_type: "npc.lake_presence"
-        count: 1
-`
-	write := func(name, content string) string {
-		p := filepath.Join(tmp, name)
-		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
-			t.Fatalf("write %s: %v", name, err)
-		}
-		return p
-	}
-
-	origItem, origNpcs, origQuests, origRooms := constant.PathItem, constant.PathNpcs, constant.PathQuests, constant.PathRooms
-	t.Cleanup(func() {
-		constant.PathItem = origItem
-		constant.PathNpcs = origNpcs
-		constant.PathQuests = origQuests
-		constant.PathRooms = origRooms
-	})
-
-	constant.PathItem = write("items.yaml", itemsYAML)
-	constant.PathNpcs = write("npcs.yaml", npcsYAML)
-	constant.PathQuests = write("quests.yaml", questsYAML)
-	constant.PathRooms = write("rooms.yaml", roomsYAML)
-
-	world := &structure.World{}
-	commands.LoadWorld(world)
-
-	if world.ListPlay == nil {
+	if w.ListPlay == nil {
 		t.Fatal("expected ListPlay to be initialized")
 	}
-	room, ok := world.DataGame.Rooms.Rooms["loc.start"]
+	room, ok := w.DataGame.Rooms.Rooms[constant.SpawnRoom]
 	if !ok {
-		t.Fatal("expected loc.start room to be loaded")
+		t.Fatalf("expected spawn room %q to be loaded", constant.SpawnRoom)
 	}
 	if room.Items == nil {
 		t.Fatal("expected room.Items to be initialized")
 	}
-	npc, ok := world.DataGame.ListNpcs.Npcs["npc.lake_presence"]
-	if !ok || len(npc.Pos) != 1 {
-		t.Fatalf("expected npc.lake_presence with 1 pos, got %+v", npc)
+	npc, ok := room.Npcs.Npcs["npc.lake_presence"]
+	if !ok || !npc.Alive || len(npc.Pos) == 0 {
+		t.Fatalf("expected npc.lake_presence alive in %q, got %+v", constant.SpawnRoom, npc)
+	}
+	if _, spawned := room.Npcs.Npcs["npc.her"]; spawned {
+		t.Error("non-natural boss npc.her should not spawn on LoadWorld")
 	}
 }
 
 func TestAddAndRemovePlayer(t *testing.T) {
 	w := newTestWorld()
-	commands.AddPlayer(w, "p1", "Alice")
-	commands.AddPlayer(w, "p2", "Bob")
+	startRoom, perr := commands.AddPlayer(w, "p1", "Alice")
+	if perr != nil || startRoom != constant.SpawnRoom {
+		t.Fatalf("expected (%q, nil), got (%q, %v)", constant.SpawnRoom, startRoom, perr)
+	}
+	if _, perr := commands.AddPlayer(w, "p_dup", "Alice"); perr != server.ErrNameInUse {
+		t.Fatalf("expected ErrNameInUse for duplicate username, got %v", perr)
+	}
+	if _, perr := commands.AddPlayer(w, "p2", "Bob"); perr != nil {
+		t.Fatalf("unexpected error adding Bob: %v", perr)
+	}
 
 	p1, ok := w.ListPlay["p1"]
 	if !ok {
@@ -263,7 +83,7 @@ func TestAddAndRemovePlayer(t *testing.T) {
 	}
 }
 
-func TestLOOK(t *testing.T) {
+func TestLook(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 	commands.AddPlayer(w, "p2", "Bob")
@@ -274,21 +94,24 @@ func TestLOOK(t *testing.T) {
 		Pos:   []float32{1.0, 2.0},
 	}
 
-	out := commands.Look(w, "p1")
-	if !strings.Contains(out, "still, pale lake") {
-		t.Errorf("expected room description in LOOK output, got:\n%s", out)
+	data, perr := commands.Look(w, "p1")
+	if perr != nil {
+		t.Fatalf("unexpected Look error: %v", perr)
 	}
-	if !strings.Contains(out, "npc.lake_presence") {
-		t.Errorf("expected npc spawn in LOOK output, got:\n%s", out)
+	if data.Room.ID != "loc.start" || data.Room.Name != "Lake Room" {
+		t.Errorf("unexpected room info: %+v", data.Room)
 	}
-	if !strings.Contains(out, "Health Potion") {
-		t.Errorf("expected dropped item in LOOK output, got:\n%s", out)
+	if !strings.Contains(data.Room.Description, "still, pale lake") {
+		t.Errorf("expected room description in LookData, got %q", data.Room.Description)
 	}
-	if !strings.Contains(out, "Bob") {
-		t.Errorf("expected other player Bob in LOOK output, got:\n%s", out)
+	if !slices.Contains(data.NPCs, "npc.lake_presence") {
+		t.Errorf("expected npc.lake_presence in LookData.NPCs, got %v", data.NPCs)
 	}
-	if strings.Contains(out, "Alice") {
-		t.Errorf("did not expect self (Alice) in other players list, got:\n%s", out)
+	if !slices.Contains(data.Items, "item.health_potion") {
+		t.Errorf("expected item.health_potion in LookData.Items, got %v", data.Items)
+	}
+	if !slices.Equal(data.Players, []string{"Alice", "Bob"}) {
+		t.Errorf("expected [Alice Bob] in LookData.Players, got %v", data.Players)
 	}
 }
 
@@ -309,29 +132,29 @@ func TestWalk(t *testing.T) {
 	t.Chdir(tmp)
 
 	// Valid tile (x=2.5 -> col 2, y=1.5 -> row 1 -> '.')
-	if err := commands.Walk(w, "p1", []float32{2.5, 1.5}); err != nil {
-		t.Fatalf("expected valid walk, got error: %v", err)
+	if x, y, ok := commands.Walk(w, "p1", []float32{2.5, 1.5}); !ok || x != 2.5 || y != 1.5 {
+		t.Fatalf("expected valid walk (2.5, 1.5, true), got (%v, %v, %v)", x, y, ok)
 	}
 	if w.ListPlay["p1"].Pos[0] != 2.5 || w.ListPlay["p1"].Pos[1] != 1.5 {
 		t.Errorf("expected Pos [2.5, 1.5], got %v", w.ListPlay["p1"].Pos)
 	}
 
 	// Blocked wall '#' (x=0.5, y=0.5)
-	if err := commands.Walk(w, "p1", []float32{0.5, 0.5}); err == nil {
-		t.Error("expected error when walking into wall '#'")
+	if x, y, ok := commands.Walk(w, "p1", []float32{0.5, 0.5}); ok || x != 2.5 || y != 1.5 {
+		t.Errorf("expected blocked wall to fail and keep (2.5, 1.5), got (%v, %v, %v)", x, y, ok)
 	}
 
 	// Blocked door 'D' (x=3.2, y=1.2)
-	if err := commands.Walk(w, "p1", []float32{3.2, 1.2}); err == nil {
-		t.Error("expected error when walking into blocked char 'D'")
+	if _, _, ok := commands.Walk(w, "p1", []float32{3.2, 1.2}); ok {
+		t.Error("expected failure when walking into blocked char 'D'")
 	}
 
-	// Out of bounds (negative and beyond map)
-	if err := commands.Walk(w, "p1", []float32{-1.0, 1.0}); err == nil {
-		t.Error("expected error for negative x")
+	// Out of bounds
+	if _, _, ok := commands.Walk(w, "p1", []float32{-1.0, 1.0}); ok {
+		t.Error("expected failure for negative x")
 	}
-	if err := commands.Walk(w, "p1", []float32{1.0, 5.0}); err == nil {
-		t.Error("expected error for y out of bounds")
+	if _, _, ok := commands.Walk(w, "p1", []float32{1.0, 5.0}); ok {
+		t.Error("expected failure for y out of bounds")
 	}
 
 	// Position must remain at last valid position
@@ -344,16 +167,16 @@ func TestMove(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 
-	if got := commands.Move(w, "p1", "invalid_dir"); got != "" {
-		t.Errorf("expected empty string for invalid dir, got %q", got)
+	if _, _, perr := commands.Move(w, "p1", "invalid_dir"); perr != server.ErrNoExit {
+		t.Errorf("expected ErrNoExit for invalid dir, got %v", perr)
 	}
-	if got := commands.Move(w, "p1", "south"); got != "" {
-		t.Errorf("expected empty string for missing exit, got %q", got)
+	if _, _, perr := commands.Move(w, "p1", "south"); perr != server.ErrNoExit {
+		t.Errorf("expected ErrNoExit for missing exit, got %v", perr)
 	}
 
-	got := commands.Move(w, "p1", "north")
-	if got != "loc.alley1" {
-		t.Fatalf("expected loc.alley1, got %q", got)
+	oldRoom, newRoom, perr := commands.Move(w, "p1", "northeast")
+	if perr != nil || oldRoom != "loc.start" || newRoom != "loc.alley1" {
+		t.Fatalf("expected (loc.start, loc.alley1, nil), got (%q, %q, %v)", oldRoom, newRoom, perr)
 	}
 	pl := w.ListPlay["p1"]
 	if pl.CurrentRoom != w.DataGame.Rooms.Rooms["loc.alley1"] {
@@ -368,73 +191,68 @@ func TestDropAndTake(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 
-	// Give Alice 3 Health Potions
 	potion := w.DataGame.Items.Items["item.health_potion"]
 	potion.Count = 3
 	pl := w.ListPlay["p1"]
-	pl.Inventory.Items["Health Potion"] = potion
+	pl.Inventory.Items["item.health_potion"] = potion
 	w.ListPlay["p1"] = pl
 
-	// Drop non-existent item
-	if msg := commands.Drop(w, "p1", "Ghost Item", 1); msg != "The player not had the Item" {
-		t.Errorf("unexpected message: %q", msg)
+	if _, perr := commands.Drop(w, "p1", "Ghost Item", 1); perr != server.ErrItemNotInInventory {
+		t.Errorf("expected ErrItemNotInInventory, got %v", perr)
+	}
+	if _, perr := commands.Drop(w, "p1", "Health Potion", 0); perr != server.ErrBadRequest {
+		t.Errorf("expected ErrBadRequest for count 0, got %v", perr)
+	}
+	if _, perr := commands.Drop(w, "p1", "Health Potion", 5); perr != server.ErrBadRequest {
+		t.Errorf("expected ErrBadRequest for count > owned, got %v", perr)
 	}
 
-	// Drop invalid count
-	if msg := commands.Drop(w, "p1", "Health Potion", 0); msg != "Invalid item count" {
-		t.Errorf("unexpected message for count 0: %q", msg)
+	droppedID, perr := commands.Drop(w, "p1", "Health Potion", 1)
+	if perr != nil || droppedID != "item.health_potion" {
+		t.Fatalf("expected (item.health_potion, nil), got (%q, %v)", droppedID, perr)
 	}
-	if msg := commands.Drop(w, "p1", "Health Potion", 5); msg != "Invalid item count" {
-		t.Errorf("unexpected message for count > owned: %q", msg)
-	}
-
-	// Partial drop: 1 out of 3
-	if msg := commands.Drop(w, "p1", "Health Potion", 1); msg != "You droped a object" {
-		t.Fatalf("expected drop success, got %q", msg)
-	}
-	if got := w.ListPlay["p1"].Inventory.Items["Health Potion"].Count; got != 2 {
+	if got := w.ListPlay["p1"].Inventory.Items["item.health_potion"].Count; got != 2 {
 		t.Errorf("expected remaining count 2, got %d", got)
 	}
 	if len(w.ListPlay["p1"].CurrentRoom.Items) != 1 {
 		t.Fatalf("expected 1 drop in room, got %d", len(w.ListPlay["p1"].CurrentRoom.Items))
 	}
 
-	// Drop remaining 2 -> item deleted from inventory
-	commands.Drop(w, "p1", "Health Potion", 2)
-	if _, exists := w.ListPlay["p1"].Inventory.Items["Health Potion"]; exists {
+	commands.Drop(w, "p1", "item.health_potion", 2)
+	if _, exists := w.ListPlay["p1"].Inventory.Items["item.health_potion"]; exists {
 		t.Error("expected Health Potion to be removed from inventory when count reaches 0")
 	}
 
-	// Take non-existent item
-	if msg := commands.Take(w, "p1", "nope"); msg != "no object in the room" {
-		t.Errorf("unexpected message: %q", msg)
+	if _, perr := commands.Take(w, "p1", "nope"); perr != server.ErrItemNotFound {
+		t.Errorf("expected ErrItemNotFound, got %v", perr)
 	}
 
-	// Take when too far away
 	w.ListPlay["p1"].Pos[0] = 10.0
 	var firstID string
 	for id := range w.ListPlay["p1"].CurrentRoom.Items {
 		firstID = id
 		break
 	}
-	if msg := commands.Take(w, "p1", firstID); msg != "The player is too far away to pickup the item" {
-		t.Errorf("expected too far error, got %q", msg)
+	if _, perr := commands.Take(w, "p1", firstID); perr != server.ErrBadRequest {
+		t.Errorf("expected ErrBadRequest when too far, got %v", perr)
 	}
 
-	// Move back close and take both drops -> counts should stack to 3
 	w.ListPlay["p1"].Pos[0] = constant.SpawnPos[0]
 	ids := make([]string, 0, len(w.ListPlay["p1"].CurrentRoom.Items))
 	for id := range w.ListPlay["p1"].CurrentRoom.Items {
 		ids = append(ids, id)
 	}
 	for _, id := range ids {
-		commands.Take(w, "p1", id)
+		takenID, perr := commands.Take(w, "p1", id)
+		if perr != nil || takenID != "item.health_potion" {
+			t.Fatalf("expected (item.health_potion, nil), got (%q, %v)", takenID, perr)
+		}
 	}
 
 	if len(w.ListPlay["p1"].CurrentRoom.Items) != 0 {
 		t.Errorf("expected room items to be empty, got %d", len(w.ListPlay["p1"].CurrentRoom.Items))
 	}
-	if got := w.ListPlay["p1"].Inventory.Items["Health Potion"].Count; got != 3 {
+	if got := w.ListPlay["p1"].Inventory.Items["item.health_potion"].Count; got != 3 {
 		t.Errorf("expected stacked count 3, got %d", got)
 	}
 }
@@ -443,13 +261,17 @@ func TestInventory(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 
+	if inv := commands.Inventory(w, "p1"); len(inv) != 0 {
+		t.Errorf("expected empty inventory, got %v", inv)
+	}
+
 	potion := w.DataGame.Items.Items["item.health_potion"]
 	potion.Count = 2
 	w.ListPlay["p1"].Inventory.Items["item.health_potion"] = potion
 
 	inv := commands.Inventory(w, "p1")
-	if inv.Items["item.health_potion"].Count != 2 {
-		t.Errorf("expected count 2 in Inventory, got %+v", inv.Items)
+	if !slices.Equal(inv, []string{"item.health_potion"}) {
+		t.Errorf("expected [item.health_potion], got %v", inv)
 	}
 }
 
@@ -457,50 +279,45 @@ func TestTalk(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 
-	// Unknown NPC
-	if got := commands.Talk(w, "p1", "npc.unknown"); got != "This npc does not exist" {
-		t.Errorf("unexpected response for unknown npc: %q", got)
+	if _, _, perr := commands.Talk(w, "p1", "npc.unknown"); perr != server.ErrNPCNotFound {
+		t.Errorf("expected ErrNPCNotFound for unknown npc, got %v", perr)
+	}
+	if _, _, perr := commands.Talk(w, "p1", "npc.the_lost"); perr != server.ErrNPCNotFound {
+		t.Errorf("expected ErrNPCNotFound for npc in other room, got %v", perr)
 	}
 
-	// NPC in another room
-	if got := commands.Talk(w, "p1", "npc.the_lost"); got != "You are not in the right place for doing this action" {
-		t.Errorf("unexpected response for npc in other room: %q", got)
+	w.ListPlay["p1"].Pos[0] = 20.0
+	w.ListPlay["p1"].Pos[1] = 20.0
+	if _, _, perr := commands.Talk(w, "p1", "npc.lake_presence"); perr != server.ErrBadRequest {
+		t.Errorf("expected ErrBadRequest when too far, got %v", perr)
 	}
 
-	// NPC in same room, but too far
-	w.ListPlay["p1"].Pos[0] = 10.0
-	w.ListPlay["p1"].Pos[1] = 10.0
-	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "You are not in the right place for doing this action" {
-		t.Errorf("unexpected response when too far: %q", got)
+	// Move within 1 tile of npc.lake_presence ([4.0, 4.0])
+	w.ListPlay["p1"].Pos[0] = 4.2
+	w.ListPlay["p1"].Pos[1] = 4.2
+
+	expectedOffer := strings.Join(w.DataGame.ListNpcs.Npcs["npc.lake_presence"].Dialogue["quest_offer"], "\n")
+	if got, _, perr := commands.Talk(w, "p1", "Presence of the Lake"); perr != nil || got != expectedOffer {
+		t.Errorf("expected quest_offer dialogue %q, got (%q, %v)", expectedOffer, got, perr)
 	}
 
-	// Move within 1 tile of second NPC position [4.0, 4.0]
-	w.ListPlay["p1"].Pos[0] = 5.2
-	w.ListPlay["p1"].Pos[1] = 4.8
-
-	// Quest not started -> quest_offer
-	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Offer line 1\nOffer line 2" {
-		t.Errorf("expected quest_offer dialogue, got %q", got)
-	}
-
-	// Quest in progress -> quest_in_progress
+	// Quest in progress
 	q := w.DataGame.Quests.Quests["quests.path_of_grief"]
+	q.Objectives = slices.Clone(q.Objectives)
 	w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"] = q
-	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Still waiting." {
-		t.Errorf("expected quest_in_progress dialogue, got %q", got)
+
+	expectedInProgress := strings.Join(w.DataGame.ListNpcs.Npcs["npc.lake_presence"].Dialogue["quest_in_progress"], "\n")
+	if got, _, perr := commands.Talk(w, "p1", "npc.lake_presence"); perr != nil || got != expectedInProgress {
+		t.Errorf("expected quest_in_progress dialogue %q, got (%q, %v)", expectedInProgress, got, perr)
 	}
 
-	// Quest objectives all done -> quest_complete
-	q.Objectives[0].Done = true
-	w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"] = q
-	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Thank you." {
-		t.Errorf("expected quest_complete dialogue, got %q", got)
-	}
-
-	// Non-quest-giver NPC -> default dialogue
-	commands.Move(w, "p1", "north") // moves to loc.alley1 at [2.4, 1.4], near npc.the_lost at [2.0, 1.0]
-	if got := commands.Talk(w, "p1", "npc.the_lost"); got != "Don't look at yourself." {
-		t.Errorf("expected default dialogue, got %q", got)
+	// Non-quest-giver NPC -> default dialogue (move to loc.alley1 and near npc.the_lost at [4.0, 2.0])
+	commands.Move(w, "p1", "northeast")
+	w.ListPlay["p1"].Pos[0] = 4.2
+	w.ListPlay["p1"].Pos[1] = 2.2
+	expectedDefault := strings.Join(w.DataGame.ListNpcs.Npcs["npc.the_lost"].Dialogue["default"], "\n")
+	if got, _, perr := commands.Talk(w, "p1", "npc.the_lost"); perr != nil || got != expectedDefault {
+		t.Errorf("expected default dialogue %q, got (%q, %v)", expectedDefault, got, perr)
 	}
 }
 
@@ -508,17 +325,13 @@ func TestUse(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 
-	// Non-existent item
-	if got := commands.Use(w, "p1", "item.nope"); got != "This item does not exist" {
-		t.Errorf("unexpected message: %q", got)
+	if _, perr := commands.Use(w, "p1", "item.nope"); perr != server.ErrItemNotFound {
+		t.Errorf("expected ErrItemNotFound, got %v", perr)
+	}
+	if _, perr := commands.Use(w, "p1", "item.health_potion"); perr != server.ErrItemNotInInventory {
+		t.Errorf("expected ErrItemNotInInventory, got %v", perr)
 	}
 
-	// Item not in inventory
-	if got := commands.Use(w, "p1", "item.health_potion"); got != "You dont have the item in your inventory" {
-		t.Errorf("unexpected message: %q", got)
-	}
-
-	// Use healing potion (Count: 2 -> 1 -> deleted)
 	potion := w.DataGame.Items.Items["item.health_potion"]
 	potion.Count = 2
 	pl := w.ListPlay["p1"]
@@ -526,7 +339,9 @@ func TestUse(t *testing.T) {
 	pl.Inventory.Items["item.health_potion"] = potion
 	w.ListPlay["p1"] = pl
 
-	commands.Use(w, "p1", "item.health_potion")
+	if id, perr := commands.Use(w, "p1", "item.health_potion"); perr != nil || id != "item.health_potion" {
+		t.Fatalf("expected (item.health_potion, nil), got (%q, %v)", id, perr)
+	}
 	if w.ListPlay["p1"].Health != 80 {
 		t.Errorf("expected health 80, got %d", w.ListPlay["p1"].Health)
 	}
@@ -542,7 +357,6 @@ func TestUse(t *testing.T) {
 		t.Error("expected potion to be deleted when count reaches 0")
 	}
 
-	// Use item with Get (white_chrysanthemums -> red_chrysanthemums, stacking Count)
 	white := w.DataGame.Items.Items["item.white_chrysanthemums"]
 	white.Count = 2
 	w.ListPlay["p1"].Inventory.Items["item.white_chrysanthemums"] = white
@@ -571,30 +385,25 @@ func TestEquip(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 
-	// Non-existent item
-	if got := commands.Equip(w, "p1", "item.nope"); got != "The iten does not exist" {
-		t.Errorf("unexpected message for unknown item: %q", got)
+	if _, perr := commands.Equip(w, "p1", "item.nope"); perr != server.ErrItemNotFound {
+		t.Errorf("expected ErrItemNotFound, got %v", perr)
+	}
+	if _, perr := commands.Equip(w, "p1", "item.red_chrysanthemums"); perr != server.ErrItemNotInInventory {
+		t.Errorf("expected ErrItemNotInInventory, got %v", perr)
 	}
 
-	// Item not in inventory
-	if got := commands.Equip(w, "p1", "item.red_chrysanthemums"); got != "You dont have the item in your inventory" {
-		t.Errorf("unexpected message when not in inventory: %q", got)
-	}
-
-	// Non-equipable item
 	potion := w.DataGame.Items.Items["item.health_potion"]
 	potion.Count = 1
 	w.ListPlay["p1"].Inventory.Items["item.health_potion"] = potion
-	if got := commands.Equip(w, "p1", "item.health_potion"); got != "The object is not equipable" {
-		t.Errorf("unexpected message for non-equipable item: %q", got)
+	if _, perr := commands.Equip(w, "p1", "item.health_potion"); perr != server.ErrBadRequest {
+		t.Errorf("expected ErrBadRequest for non-equipable item, got %v", perr)
 	}
 
-	// Equipable item with Count == 1 -> equipped and removed from inventory
 	sword := w.DataGame.Items.Items["item.red_chrysanthemums"]
 	sword.Count = 1
 	w.ListPlay["p1"].Inventory.Items["item.red_chrysanthemums"] = sword
-	if got := commands.Equip(w, "p1", "item.red_chrysanthemums"); got != "you equiped the item" {
-		t.Fatalf("expected equip success, got %q", got)
+	if id, perr := commands.Equip(w, "p1", "item.red_chrysanthemums"); perr != nil || id != "item.red_chrysanthemums" {
+		t.Fatalf("expected (item.red_chrysanthemums, nil), got (%q, %v)", id, perr)
 	}
 	if w.ListPlay["p1"].Equip.Name != "Red Chrysanthemums" || w.ListPlay["p1"].Equip.Count != 1 {
 		t.Errorf("expected Red Chrysanthemums equipped with count 1, got %+v", w.ListPlay["p1"].Equip)
@@ -603,91 +412,91 @@ func TestEquip(t *testing.T) {
 		t.Error("expected equipped item to be removed from inventory when count was 1")
 	}
 
-	// Equipable item with Count == 2 -> equipped and remaining count decremented to 1
 	sword2 := w.DataGame.Items.Items["item.red_chrysanthemums"]
 	sword2.Count = 2
 	w.ListPlay["p1"].Inventory.Items["item.red_chrysanthemums"] = sword2
-	if got := commands.Equip(w, "p1", "item.red_chrysanthemums"); got != "you equiped the item" {
-		t.Fatalf("expected equip success, got %q", got)
+	if _, perr := commands.Equip(w, "p1", "item.red_chrysanthemums"); perr != nil {
+		t.Fatalf("expected equip success, got %v", perr)
 	}
 	if got := w.ListPlay["p1"].Inventory.Items["item.red_chrysanthemums"].Count; got != 1 {
 		t.Errorf("expected remaining sword count 1 in inventory, got %d", got)
 	}
 }
 
-func TestAttack(t *testing.T) {
+func TestAttackAndStatus(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 
-	// Unknown NPC in current room
-	if got := commands.Attack(w, "p1", "npc.unknown"); got != "This npc does not exist" {
-		t.Errorf("unexpected response for unknown npc: %q", got)
+	st := commands.Status(w, "p1")
+	if st.HP != constant.MaxHealthPlayer || st.MaxHP != constant.MaxHealthPlayer || st.Status != "healthy" {
+		t.Errorf("unexpected initial StatusData: %+v", st)
 	}
 
-	// Out of range (player at [1.4, 4.4], move far away from npc.lake_presence)
-	w.ListPlay["p1"].Pos[0] = 10.0
-	w.ListPlay["p1"].Pos[1] = 10.0
-	if got := commands.Attack(w, "p1", "npc.lake_presence"); got != "You need to be close to do this action" {
-		t.Errorf("unexpected response when out of range: %q", got)
+	if _, _, perr := commands.Attack(w, "p1", "npc.unknown"); perr != server.ErrNPCNotFound {
+		t.Errorf("expected ErrNPCNotFound, got %v", perr)
 	}
 
-	// Non-hostile NPC in range
+	w.ListPlay["p1"].Pos[0] = 20.0
+	w.ListPlay["p1"].Pos[1] = 20.0
+	if _, _, perr := commands.Attack(w, "p1", "npc.lake_presence"); perr != server.ErrBadRequest {
+		t.Errorf("expected ErrBadRequest when out of range, got %v", perr)
+	}
+
 	w.ListPlay["p1"].Pos[0] = 1.4
 	w.ListPlay["p1"].Pos[1] = 4.4
-	if got := commands.Attack(w, "p1", "npc.lake_presence"); got != "This npc is not hostile, please focus." {
-		t.Errorf("unexpected response for non-hostile npc: %q", got)
+	if _, _, perr := commands.Attack(w, "p1", "npc.lake_presence"); perr != server.ErrNPCNotHostile {
+		t.Errorf("expected ErrNPCNotHostile for non-hostile npc, got %v", perr)
 	}
 
-	// Move to loc.alley1 at [2.4, 1.4], right next to hostile npc.the_lost ([2.0, 1.0], HP 40, Attack 10)
-	commands.Move(w, "p1", "north")
+	// Move to loc.wrath_room (via loc.alley1) to fight npc.blind_rage (HP 80, Attack 12, drops item.heads_of_wrath)
+	commands.Move(w, "p1", "northeast")
+	commands.Move(w, "p1", "southeast")
 	pl := w.ListPlay["p1"]
-	pl.Damage = 15
+	pl.Pos = []float32{4.2, 5.2} // near npc.blind_rage at [4.0, 5.0]
+	pl.Damage = 55
 	w.ListPlay["p1"] = pl
 
-	// Non-lethal hit: monster takes 15 (40 -> 25), player takes 10 (100 -> 90)
-	if got := commands.Attack(w, "p1", "npc.the_lost"); got != "you have attacked the monster" {
-		t.Fatalf("expected normal attack response, got %q", got)
-	}
-	if hp := w.DataGame.Rooms.Rooms["loc.alley1"].Npcs.Npcs["npc.the_lost"].Stats.Hp; hp != 25 {
-		t.Errorf("expected monster HP 25, got %d", hp)
-	}
-	if hp := w.ListPlay["p1"].Health; hp != 90 {
-		t.Errorf("expected player health 90, got %d", hp)
+	// Non-lethal hit: 80 - 55 = 25 HP left, player takes 12 (100 -> 88)
+	res, _, perr := commands.Attack(w, "p1", "npc.blind_rage")
+	if perr != nil || res.Status != "combat" || res.Damage != 55 || res.TargetHP != 25 || res.AttackerHP != 88 {
+		t.Fatalf("unexpected combat result: %+v, err=%v", res, perr)
 	}
 
-	// Equip Red Chrysanthemums (+30 dmg -> total 45 >= 25) -> kills monster and spawns drop
+	// Equip Red Chrysanthemums (+30 dmg -> 85 >= 25) -> kills monster and drops item.heads_of_wrath
 	sword := w.DataGame.Items.Items["item.red_chrysanthemums"]
 	sword.Count = 1
 	w.ListPlay["p1"].Inventory.Items["item.red_chrysanthemums"] = sword
 	commands.Equip(w, "p1", "item.red_chrysanthemums")
 
-	if got := commands.Attack(w, "p1", "npc.the_lost"); got != "you killed the monster" {
-		t.Fatalf("expected kill response, got %q", got)
+	res, _, perr = commands.Attack(w, "p1", "npc.blind_rage")
+	if perr != nil || res.Status != "victory" || res.TargetHP != 0 || res.Damage != 85 {
+		t.Fatalf("unexpected kill result: %+v, err=%v", res, perr)
 	}
-	deadNpc := w.DataGame.Rooms.Rooms["loc.alley1"].Npcs.Npcs["npc.the_lost"]
+	deadNpc := w.DataGame.Rooms.Rooms["loc.wrath_room"].Npcs.Npcs["npc.blind_rage"]
 	if deadNpc.Alive || deadNpc.Stats.Hp != 0 {
 		t.Errorf("expected dead monster with 0 HP, got alive=%v hp=%d", deadNpc.Alive, deadNpc.Stats.Hp)
 	}
-	if _, dropped := w.DataGame.Rooms.Rooms["loc.alley1"].Items["item.health_potion"]; !dropped {
-		t.Error("expected monster drop item.health_potion in room items")
+	if _, dropped := w.DataGame.Rooms.Rooms["loc.wrath_room"].Items["item.heads_of_wrath"]; !dropped {
+		t.Error("expected monster drop item.heads_of_wrath in room items")
 	}
 
-	// Attacking already-dead monster
-	if got := commands.Attack(w, "p1", "npc.the_lost"); got != "This npc is already dead leave him alone" {
-		t.Errorf("expected already dead message, got %q", got)
+	if _, _, perr := commands.Attack(w, "p1", "npc.blind_rage"); perr != server.ErrNPCNotFound {
+		t.Errorf("expected ErrNPCNotFound for dead npc, got %v", perr)
 	}
 
 	// Player defeated by monster -> respawns in spawn room with full health
 	w2 := newTestWorld()
 	commands.AddPlayer(w2, "p2", "Bob")
-	commands.Move(w2, "p2", "north")
+	commands.Move(w2, "p2", "northeast") // loc.alley1, npc.the_lost (HP 25, Attack 5)
 	p2 := w2.ListPlay["p2"]
+	p2.Pos = []float32{4.2, 2.2}
 	p2.Damage = 5
-	p2.Health = 5 // monster attack is 10 -> fatal
+	p2.Health = 5 // monster attack is 5 -> fatal
 	w2.ListPlay["p2"] = p2
 
-	if got := commands.Attack(w2, "p2", "npc.the_lost"); got != "You have been defeated by the monster" {
-		t.Fatalf("expected defeated message, got %q", got)
+	res, _, perr = commands.Attack(w2, "p2", "npc.the_lost")
+	if perr != nil || res.Status != "defeated" || res.RespawnRoom != constant.SpawnRoom || res.AttackerHP != 0 {
+		t.Fatalf("unexpected defeated result: %+v, err=%v", res, perr)
 	}
 	p2After := w2.ListPlay["p2"]
 	if p2After.CurrentRoom != w2.DataGame.Rooms.Rooms[constant.SpawnRoom] {
@@ -699,91 +508,82 @@ func TestAttack(t *testing.T) {
 	if p2After.Pos[0] != constant.SpawnPos[0] || p2After.Pos[1] != constant.SpawnPos[1] {
 		t.Errorf("expected spawn pos %v, got %v", constant.SpawnPos, p2After.Pos)
 	}
-	if hp := w2.DataGame.Rooms.Rooms["loc.alley1"].Npcs.Npcs["npc.the_lost"].Stats.Hp; hp != 35 {
-		t.Errorf("expected monster HP saved as 35 before respawn, got %d", hp)
+	if hp := w2.DataGame.Rooms.Rooms["loc.alley1"].Npcs.Npcs["npc.the_lost"].Stats.Hp; hp != 20 {
+		t.Errorf("expected monster HP saved as 20 before respawn, got %d", hp)
 	}
 }
 
 func TestTalkQuestRewards(t *testing.T) {
 	w := newTestWorld()
-	// Add a non-natural boss NPC to DataGame.ListNpcs (not initially in loc.start)
-	w.DataGame.ListNpcs.Npcs["npc.her"] = structure.Npc{
-		Name:    "Her",
-		Natural: false,
-		Hostile: true,
-		Maxhp:   120,
-		Loc:     []string{"loc.start"},
-		Pos:     [][]float32{{4.0, 1.0}},
-		Role:    "boss",
-		Stats:   structure.Stats{Hp: 120, Hostile: true, Attack: 15},
-	}
-
 	commands.AddPlayer(w, "p1", "Alice")
 	w.ListPlay["p1"].Pos[0] = 4.2
 	w.ListPlay["p1"].Pos[1] = 4.2
 
-	// Assign quest with 2 deliver_item objectives and both SpawnNpc + GiveItems rewards
-	w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"] = structure.Quest{
-		Title: "The Path Of Grief",
-		Giver: "npc.lake_presence",
-		Objectives: []structure.Objective{
-			{Type: "deliver_item", ItemID: "item.health_potion", Count: 2, Done: false},
-			{Type: "deliver_item", ItemID: "item.white_chrysanthemums", Count: 1, Done: false},
-		},
-		Reward: structure.Reward{
-			SpawnNpc:  []string{"npc.her"},
-			GiveItems: []string{"item.red_chrysanthemums"},
-		},
-		Finished: false,
-	}
+	// 1) Test SpawnNpc reward via quests.path_of_grief (loaded from YAML)
+	qGrief := w.DataGame.Quests.Quests["quests.path_of_grief"]
+	qGrief.Objectives = slices.Clone(qGrief.Objectives)
+	w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"] = qGrief
 
-	// Give player 3 potions (more than needed: 2) -> partial delivery
-	potion := w.DataGame.Items.Items["item.health_potion"]
-	potion.Count = 3
-	w.ListPlay["p1"].Inventory.Items["item.health_potion"] = potion
+	// Deliver 1 of 3 items -> partial progress, npc.her not spawned yet
+	heads := w.DataGame.Items.Items["item.heads_of_wrath"]
+	heads.Count = 2 // extra copy to verify Count decrements from 2 to 1
+	w.ListPlay["p1"].Inventory.Items["item.heads_of_wrath"] = heads
 
-	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Still waiting." {
-		t.Fatalf("expected quest_in_progress after partial delivery, got %q", got)
+	expectedInProgress := strings.Join(w.DataGame.ListNpcs.Npcs["npc.lake_presence"].Dialogue["quest_in_progress"], "\n")
+	if got, _, perr := commands.Talk(w, "p1", "npc.lake_presence"); perr != nil || got != expectedInProgress {
+		t.Fatalf("expected quest_in_progress after partial delivery, got (%q, %v)", got, perr)
 	}
-	if got := w.ListPlay["p1"].Inventory.Items["item.health_potion"].Count; got != 1 {
-		t.Errorf("expected remaining potion count 1, got %d", got)
-	}
-	qAfterPartial := w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"]
-	if !qAfterPartial.Objectives[0].Done || qAfterPartial.Objectives[1].Done || qAfterPartial.Finished {
-		t.Errorf("unexpected quest state after partial delivery: %+v", qAfterPartial)
+	if got := w.ListPlay["p1"].Inventory.Items["item.heads_of_wrath"].Count; got != 1 {
+		t.Errorf("expected remaining heads count 1, got %d", got)
 	}
 	if _, spawned := w.DataGame.Rooms.Rooms["loc.start"].Npcs.Npcs["npc.her"]; spawned {
 		t.Error("npc.her should not spawn before quest is finished")
 	}
 
-	// Give player the remaining required item (exact count 1) -> completes quest & triggers rewards
-	white := w.DataGame.Items.Items["item.white_chrysanthemums"]
-	white.Count = 1
-	w.ListPlay["p1"].Inventory.Items["item.white_chrysanthemums"] = white
+	// Deliver remaining 2 items -> completes quest & spawns npc.her
+	hands := w.DataGame.Items.Items["item.hands_of_bargaining"]
+	hands.Count = 1
+	heart := w.DataGame.Items.Items["item.heart_of_sorrows"]
+	heart.Count = 1
+	w.ListPlay["p1"].Inventory.Items["item.hands_of_bargaining"] = hands
+	w.ListPlay["p1"].Inventory.Items["item.heart_of_sorrows"] = heart
 
-	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Thank you." {
-		t.Fatalf("expected quest_complete after final delivery, got %q", got)
-	}
-	if _, exists := w.ListPlay["p1"].Inventory.Items["item.white_chrysanthemums"]; exists {
-		t.Error("expected delivered item with exact count to be removed from inventory")
+	expectedComplete := strings.Join(w.DataGame.ListNpcs.Npcs["npc.lake_presence"].Dialogue["quest_complete"], "\n")
+	if got, _, perr := commands.Talk(w, "p1", "npc.lake_presence"); perr != nil || got != expectedComplete {
+		t.Fatalf("expected quest_complete after final delivery, got (%q, %v)", got, perr)
 	}
 	if !w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"].Finished {
-		t.Error("expected quest to be marked Finished")
+		t.Error("expected quests.path_of_grief to be Finished")
 	}
 	her, spawned := w.DataGame.Rooms.Rooms["loc.start"].Npcs.Npcs["npc.her"]
 	if !spawned || !her.Alive {
 		t.Errorf("expected npc.her to be spawned and alive in loc.start, got spawned=%v alive=%v", spawned, her.Alive)
 	}
-	rewardItem, gotReward := w.ListPlay["p1"].Inventory.Items["item.red_chrysanthemums"]
+
+	// 2) Test GiveItems reward via quests.promise_without_value (npc.bargainer in loc.jail)
+	pl := w.ListPlay["p1"]
+	pl.CurrentRoom = w.DataGame.Rooms.Rooms["loc.jail"]
+	pl.Pos = []float32{5.2, 2.2}
+	qPromise := w.DataGame.Quests.Quests["quests.promise_without_value"]
+	qPromise.Objectives = slices.Clone(qPromise.Objectives)
+	pl.Quest.Quests["quests.promise_without_value"] = qPromise
+	promise := w.DataGame.Items.Items["item.promise"]
+	promise.Count = 1
+	pl.Inventory.Items["item.promise"] = promise
+	w.ListPlay["p1"] = pl
+
+	bargainerComplete := strings.Join(w.DataGame.ListNpcs.Npcs["npc.bargainer"].Dialogue["quest_complete"], "\n")
+	if got, _, perr := commands.Talk(w, "p1", "npc.bargainer"); perr != nil || got != bargainerComplete {
+		t.Fatalf("expected bargainer quest_complete, got (%q, %v)", got, perr)
+	}
+	rewardItem, gotReward := w.ListPlay["p1"].Inventory.Items["item.hands_of_bargaining"]
 	if !gotReward || rewardItem.Count != 1 {
-		t.Errorf("expected reward item.red_chrysanthemums with count 1, got exists=%v count=%d", gotReward, rewardItem.Count)
+		t.Errorf("expected reward item.hands_of_bargaining with count 1, got exists=%v count=%d", gotReward, rewardItem.Count)
 	}
 
-	// Talking again after completion must not duplicate rewards
-	if got := commands.Talk(w, "p1", "npc.lake_presence"); got != "Thank you." {
-		t.Fatalf("expected quest_complete on repeat talk, got %q", got)
-	}
-	if got := w.ListPlay["p1"].Inventory.Items["item.red_chrysanthemums"].Count; got != 1 {
+	// Talking again must not duplicate GiveItems reward
+	commands.Talk(w, "p1", "npc.bargainer")
+	if got := w.ListPlay["p1"].Inventory.Items["item.hands_of_bargaining"].Count; got != 1 {
 		t.Errorf("expected reward item count to stay 1 on repeat talk, got %d", got)
 	}
 }
@@ -792,54 +592,57 @@ func TestQuestsAndQuest(t *testing.T) {
 	w := newTestWorld()
 	commands.AddPlayer(w, "p1", "Alice")
 
-	// Unknown player
-	if got := commands.Quest(w, "unknown", "quests.path_of_grief"); got != "This player does not exist" {
-		t.Errorf("expected unknown player message, got %q", got)
+	if _, _, perr := commands.Quest(w, "unknown", "npc.lake_presence"); perr != server.ErrBadRequest {
+		t.Errorf("expected ErrBadRequest for unknown player, got %v", perr)
+	}
+	if list := commands.Quests(w, "p1"); len(list) != 0 {
+		t.Errorf("expected empty Quests slice, got %+v", list)
+	}
+	if _, _, perr := commands.Quest(w, "p1", "npc.unknown"); perr != server.ErrNPCNotFound {
+		t.Errorf("expected ErrNPCNotFound for missing npc, got %v", perr)
 	}
 
-	// No quests yet
-	if got := commands.Quests(w, "p1"); got != "You have no quests" {
-		t.Errorf("expected no quests message, got %q", got)
-	}
-	if got := commands.Quest(w, "p1", "quests.path_of_grief"); got != "You do not have this quest" {
-		t.Errorf("expected missing quest message, got %q", got)
+	// Move close to npc.lake_presence and accept quest via QUEST
+	w.ListPlay["p1"].Pos[0] = 4.2
+	w.ListPlay["p1"].Pos[1] = 4.2
+
+	qd, changes, perr := commands.Quest(w, "p1", "Presence of the Lake")
+	if perr != nil || qd.QuestID != "quests.path_of_grief" || qd.Status != "available" || len(changes) != 1 {
+		t.Fatalf("unexpected Quest result: data=%+v changes=%v err=%v", qd, changes, perr)
 	}
 
-	// Add 2 quests: one in_progress (1/2) and one completed (1/1)
-	w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"] = structure.Quest{
-		Title: "The Path Of Grief",
-		Objectives: []structure.Objective{
-			{Type: "deliver_item", ItemID: "item.health_potion", Count: 1, Done: true},
-			{Type: "deliver_item", ItemID: "item.red_chrysanthemums", Count: 1, Done: false},
-		},
-		Finished: false,
-	}
-	w.ListPlay["p1"].Quest.Quests["quests.promise_without_value"] = structure.Quest{
-		Title: "Promise Without Value",
-		Objectives: []structure.Objective{
-			{Type: "deliver_item", ItemID: "item.white_chrysanthemums", Count: 1, Done: true},
-		},
-		Finished: true,
+	// Requesting again while active returns status "active"
+	qd2, _, perr := commands.Quest(w, "p1", "npc.lake_presence")
+	if perr != nil || qd2.Status != "active" {
+		t.Fatalf("expected active status on second Quest call, got (%+v, %v)", qd2, perr)
 	}
 
-	listOut := commands.Quests(w, "p1")
-	if !strings.Contains(listOut, "- The Path Of Grief (quests.path_of_grief): in_progress [1/2]") {
-		t.Errorf("expected in_progress quest in Quests output:\n%s", listOut)
+	// Mark 1 objective done and add a completed quest
+	qGrief := w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"]
+	qGrief.Objectives[0].Done = true
+	w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"] = qGrief
+
+	qPromise := w.DataGame.Quests.Quests["quests.promise_without_value"]
+	qPromise.Objectives = slices.Clone(qPromise.Objectives)
+	qPromise.Objectives[0].Done = true
+	qPromise.Finished = true
+	w.ListPlay["p1"].Quest.Quests["quests.promise_without_value"] = qPromise
+
+	list := commands.Quests(w, "p1")
+	if len(list) != 2 {
+		t.Fatalf("expected 2 quests in summary, got %+v", list)
 	}
-	if !strings.Contains(listOut, "- Promise Without Value (quests.promise_without_value): completed [1/1]") {
-		t.Errorf("expected completed quest in Quests output:\n%s", listOut)
+	if list[0].QuestID != "quests.path_of_grief" || list[0].Status != "active" || list[0].Progress != "1/3" {
+		t.Errorf("unexpected first quest summary: %+v", list[0])
+	}
+	if list[1].QuestID != "quests.promise_without_value" || list[1].Status != "completed" || list[1].Progress != "" {
+		t.Errorf("unexpected second quest summary: %+v", list[1])
 	}
 
-	detailOut := commands.Quest(w, "p1", "quests.path_of_grief")
-	if !strings.Contains(detailOut, "Completed objectives:\n  - deliver_item: 1 Health Potion") {
-		t.Errorf("expected completed objective in Quest output:\n%s", detailOut)
-	}
-	if !strings.Contains(detailOut, "Remaining objectives:\n  - deliver_item: 1 Red Chrysanthemums") {
-		t.Errorf("expected remaining objective in Quest output:\n%s", detailOut)
-	}
-
-	completedOut := commands.Quest(w, "p1", "quests.promise_without_value")
-	if !strings.Contains(completedOut, "completed") || !strings.Contains(completedOut, "Remaining objectives:\n  - none") {
-		t.Errorf("expected completed quest with no remaining objectives:\n%s", completedOut)
+	// Completed quest -> ErrNoQuestAvailable when asking NPC again
+	qGrief.Finished = true
+	w.ListPlay["p1"].Quest.Quests["quests.path_of_grief"] = qGrief
+	if _, _, perr := commands.Quest(w, "p1", "npc.lake_presence"); perr != server.ErrNoQuestAvailable {
+		t.Errorf("expected ErrNoQuestAvailable for completed quest, got %v", perr)
 	}
 }

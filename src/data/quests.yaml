@@ -18,7 +18,7 @@ quests:
         done: false
     reward:
       spawn_npc:
-        npc_id: "npc.her"
+        - "npc.her"
       message: "The lake turns green, then shatters into color. Something rises from the water..."
 
   quests.promise_without_value:
@@ -31,5 +31,5 @@ quests:
         count: 1
         done: false
     reward:
-      spawn_item:
-        item_id: "item.hands_of_bargaining"
+      give_items:
+        - "item.hands_of_bargaining"

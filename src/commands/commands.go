@@ -7,6 +7,7 @@ import (
 	"math"
 	"mud/src/constant"
 	"mud/src/parsing"
+	"mud/src/server"
 	"mud/src/structure"
 	"os"
 	"slices"
@@ -38,13 +39,13 @@ func LoadWorld(conf *structure.World) {
 	}
 }
 
-func AddPlayer(conf *structure.World, playerID string, username string) {
-	spawnPos := []float32{constant.SpawnPos[0], constant.SpawnPos[1]}
+func AddPlayer(conf *structure.World, playerID string, username string) (string, *server.ProtoError) {
 	for _, pl := range conf.ListPlay {
 		if pl.Username == username {
-			log.Fatalf("This username: %v already exist", username)
+			return "", server.ErrNameInUse
 		}
 	}
+	spawnPos := []float32{constant.SpawnPos[0], constant.SpawnPos[1]}
 	player := structure.Player{
 		Pos:         spawnPos,
 		CurrentRoom: conf.DataGame.Rooms.Rooms[constant.SpawnRoom],
@@ -60,43 +61,72 @@ func AddPlayer(conf *structure.World, playerID string, username string) {
 		Username: username,
 	}
 	conf.ListPlay[playerID] = player
+	return constant.SpawnRoom, nil
 }
 
 func RemovePlayer(conf *structure.World, playerID string) {
 	delete(conf.ListPlay, playerID)
 }
 
-func Look(conf *structure.World, playerID string) string {
-	room := conf.ListPlay[playerID].CurrentRoom
-	npcs := []string{}
-	for _, sp := range room.Spawns {
-		detail := fmt.Sprintf("In your room you see the presence of: %d %s\n", sp.Count, sp.NpcType)
-		npcs = append(npcs, detail)
+func Look(conf *structure.World, playerID string) (server.LookData, *server.ProtoError) {
+	pl, ok := conf.ListPlay[playerID]
+	if !ok || pl.CurrentRoom == nil {
+		return server.LookData{}, server.ErrBadRequest
 	}
-	detailNpc := strings.Join(npcs, "\n")
-	detailRoom := fmt.Sprintf("The room is like: %s\n", room.Description)
-	drop := []string{}
-	for _, it := range room.Items {
-		detail := fmt.Sprintf("There is %d %s at %f, %f\n", it.Count, it.Item.Name, it.Pos[0], it.Pos[1])
-		drop = append(drop, detail)
-	}
-	detailDrop := strings.Join(drop, "")
-	plInRoom := []string{}
-	for _, pl := range conf.ListPlay {
-		if pl.CurrentRoom.Name == room.Name && pl.Username != conf.ListPlay[playerID].Username {
-			plInRoom = append(plInRoom, pl.Username)
+	room := pl.CurrentRoom
+	roomID := roomIDOf(conf, room)
+
+	players := []string{}
+	for _, other := range conf.ListPlay {
+		if other.CurrentRoom == room {
+			players = append(players, other.Username)
 		}
 	}
-	detailPl := fmt.Sprintf("There is other lost soul like you:\n%s\n", strings.Join(plInRoom, "\n"))
-	detail := []string{detailRoom, detailNpc, detailDrop, detailPl}
-	return strings.Join(detail, "\n") + "\n"
+	slices.Sort(players)
+
+	items := []string{}
+	for dropKey, drop := range room.Items {
+		canon := canonicalItemID(conf, drop.Item.Name)
+		if _, exists := conf.DataGame.Items.Items[dropKey]; exists {
+			canon = dropKey
+		}
+		items = append(items, canon)
+	}
+	slices.Sort(items)
+
+	npcs := []string{}
+	for id, npc := range room.Npcs.Npcs {
+		if npc.Alive {
+			npcs = append(npcs, id)
+		}
+	}
+	slices.Sort(npcs)
+
+	data := server.LookData{
+		Room: server.RoomInfo{
+			ID:          roomID,
+			Name:        room.Name,
+			Description: room.Description,
+			Exits:       maps.Clone(room.Exits),
+		},
+		Players: players,
+		Items:   items,
+		NPCs:    npcs,
+	}
+	data.Normalize()
+	return data, nil
 }
 
-func Walk(conf *structure.World, playerID string, newPos []float32) error {
-	path := "map/" + conf.ListPlay[playerID].CurrentRoom.Name + ".txt"
+func Walk(conf *structure.World, playerID string, newPos []float32) (float32, float32, bool) {
+	pl, ok := conf.ListPlay[playerID]
+	if !ok || pl.CurrentRoom == nil || len(newPos) < 2 {
+		return 0, 0, false
+	}
+	curX, curY := pl.Pos[0], pl.Pos[1]
+	path := "map/" + pl.CurrentRoom.Name + ".txt"
 	contenu, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return curX, curY, false
 	}
 	carte := [][]rune{}
 	for _, line := range strings.Split(string(contenu), "\n") {
@@ -105,42 +135,55 @@ func Walk(conf *structure.World, playerID string, newPos []float32) error {
 	row := int(math.Floor(float64(newPos[1])))
 	col := int(math.Floor(float64(newPos[0])))
 	if row < 0 || col < 0 || row >= len(carte) || col >= len(carte[row]) {
-		return fmt.Errorf("The new position is out of bound")
+		return curX, curY, false
 	}
 	if strings.ContainsRune(constant.BlockedChar, carte[row][col]) {
-		return fmt.Errorf("The new position is invalid")
+		return curX, curY, false
 	}
-	conf.ListPlay[playerID].Pos[0] = newPos[0]
-	conf.ListPlay[playerID].Pos[1] = newPos[1]
-	return nil
-}
-
-func Move(conf *structure.World, playerID string, dir string) string {
-	if !slices.Contains(constant.Dir, dir) {
-		return ""
-	}
-	exit := conf.ListPlay[playerID].CurrentRoom
-	if !slices.Contains(slices.Collect(maps.Keys(conf.DataGame.Rooms.Rooms)), exit.Exits[dir]) {
-		return ""
-	}
-	pl := conf.ListPlay[playerID]
-	pl.Pos = []float32{exit.PosExits[dir][0], exit.PosExits[dir][1]}
-	pl.CurrentRoom = conf.DataGame.Rooms.Rooms[exit.Exits[dir]]
+	pl.Pos[0] = newPos[0]
+	pl.Pos[1] = newPos[1]
 	conf.ListPlay[playerID] = pl
-	return exit.Exits[dir]
+	return newPos[0], newPos[1], true
 }
 
-func Drop(conf *structure.World, playerID string, itemName string, n int) string {
-	pl := conf.ListPlay[playerID]
-	invItem, ok := pl.Inventory.Items[itemName]
-	if !ok {
-		return "The player not had the Item"
+func Move(conf *structure.World, playerID string, dir string) (string, string, *server.ProtoError) {
+	pl, ok := conf.ListPlay[playerID]
+	if !ok || pl.CurrentRoom == nil {
+		return "", "", server.ErrNoExit
 	}
+	oldRoom := roomIDOf(conf, pl.CurrentRoom)
+	dir = strings.ToLower(dir)
+	if !slices.Contains(constant.Dir, dir) {
+		return oldRoom, "", server.ErrNoExit
+	}
+	nextRoomID, hasExit := pl.CurrentRoom.Exits[dir]
+	nextRoom, exists := conf.DataGame.Rooms.Rooms[nextRoomID]
+	if !hasExit || !exists {
+		return oldRoom, "", server.ErrNoExit
+	}
+	if posExit, hasPos := pl.CurrentRoom.PosExits[dir]; hasPos && len(posExit) >= 2 {
+		pl.Pos = []float32{posExit[0], posExit[1]}
+	}
+	pl.CurrentRoom = nextRoom
+	conf.ListPlay[playerID] = pl
+	return oldRoom, nextRoomID, nil
+}
+
+func Drop(conf *structure.World, playerID string, itemQuery string, n int) (string, *server.ProtoError) {
+	pl, ok := conf.ListPlay[playerID]
+	if !ok || pl.CurrentRoom == nil {
+		return "", server.ErrBadRequest
+	}
+	invKey, canonID, found := findInventoryKey(conf, pl.Inventory.Items, itemQuery)
+	if !found {
+		return "", server.ErrItemNotInInventory
+	}
+	invItem := pl.Inventory.Items[invKey]
 	if n <= 0 || n > invItem.Count {
-		return "Invalid item count"
+		return "", server.ErrBadRequest
 	}
-	pl.CurrentRoom.NItem += 1
-	idItem := fmt.Sprintf("%s_%s_%d", itemName, pl.CurrentRoom.Name, pl.CurrentRoom.NItem)
+	pl.CurrentRoom.NItem++
+	idItem := fmt.Sprintf("%s_%s_%d", canonID, pl.CurrentRoom.Name, pl.CurrentRoom.NItem)
 	dropItem := invItem
 	dropItem.Count = n
 	drop := structure.RoomDrop{
@@ -150,133 +193,152 @@ func Drop(conf *structure.World, playerID string, itemName string, n int) string
 	}
 	invItem.Count -= n
 	if invItem.Count <= 0 {
-		delete(pl.Inventory.Items, itemName)
+		delete(pl.Inventory.Items, invKey)
 	} else {
-		pl.Inventory.Items[itemName] = invItem
+		pl.Inventory.Items[invKey] = invItem
 	}
 	pl.CurrentRoom.Items[idItem] = drop
 	conf.ListPlay[playerID] = pl
-	return "You droped a object"
+	return canonID, nil
 }
 
-func Take(conf *structure.World, playerID string, itemID string) string {
-	pl := conf.ListPlay[playerID]
-	item, ok := pl.CurrentRoom.Items[itemID]
-	if !ok {
-		return "no object in the room"
+func Take(conf *structure.World, playerID string, itemQuery string) (string, *server.ProtoError) {
+	pl, ok := conf.ListPlay[playerID]
+	if !ok || pl.CurrentRoom == nil {
+		return "", server.ErrBadRequest
 	}
+	dropKey, canonID, found := findRoomDropKey(conf, pl.CurrentRoom.Items, itemQuery)
+	if !found {
+		return "", server.ErrItemNotFound
+	}
+	item := pl.CurrentRoom.Items[dropKey]
 	dx := pl.Pos[0] - item.Pos[0]
 	dy := pl.Pos[1] - item.Pos[1]
 	if math.Abs(float64(dx)) > 1 || math.Abs(float64(dy)) > 1 {
-		return "The player is too far away to pickup the item"
+		return "", server.ErrBadRequest
 	}
 	qty := item.Count
 	if qty <= 0 {
 		qty = 1
 	}
-	if existing, exists := pl.Inventory.Items[item.Item.Name]; exists {
+	if invKey, _, exists := findInventoryKey(conf, pl.Inventory.Items, canonID); exists {
+		existing := pl.Inventory.Items[invKey]
 		existing.Count += qty
-		pl.Inventory.Items[item.Item.Name] = existing
+		pl.Inventory.Items[invKey] = existing
 	} else {
 		newItem := item.Item
 		newItem.Count = qty
-		pl.Inventory.Items[item.Item.Name] = newItem
+		pl.Inventory.Items[canonID] = newItem
 	}
-	delete(pl.CurrentRoom.Items, itemID)
+	delete(pl.CurrentRoom.Items, dropKey)
 	conf.ListPlay[playerID] = pl
-	return "ft"
+	return canonID, nil
 }
 
-func Inventory(conf *structure.World, playerID string) structure.Items {
-	return conf.ListPlay[playerID].Inventory
-}
-
-func Talk(conf *structure.World, playerID string, target string) string {
-	npc, ok := conf.DataGame.ListNpcs.Npcs[target]
+func Inventory(conf *structure.World, playerID string) []string {
+	pl, ok := conf.ListPlay[playerID]
 	if !ok {
-		return "This npc does not exist"
+		return []string{}
 	}
-	pl := conf.ListPlay[playerID]
+	items := make([]string, 0, len(pl.Inventory.Items))
+	for k, it := range pl.Inventory.Items {
+		canon := canonicalItemID(conf, k)
+		if canon == k && it.Name != "" {
+			canon = canonicalItemID(conf, it.Name)
+		}
+		items = append(items, canon)
+	}
+	slices.Sort(items)
+	return items
+}
+
+func Talk(conf *structure.World, playerID string, target string) (string, []string, *server.ProtoError) {
+	pl, ok := conf.ListPlay[playerID]
+	if !ok || pl.CurrentRoom == nil {
+		return "", nil, server.ErrBadRequest
+	}
+	_, npc, found := findNPCInRoom(pl.CurrentRoom, target)
+	if !found || !npc.Alive {
+		return "", nil, server.ErrNPCNotFound
+	}
 	if !InRange(conf, pl, npc) {
-		return "You are not in the right place for doing this action"
+		return "", nil, server.ErrBadRequest
 	}
+	var changes []string
 	if npc.Role == "quest_giver" {
 		quest, started := pl.Quest.Quests[npc.QuestID]
 		if !started {
-			return strings.Join(npc.Dialogue["quest_offer"], "\n")
-		} else {
-			i := 0
-			for j, obj := range quest.Objectives {
-				switch obj.Type {
-				case "deliver_item":
-					_, ok := pl.Inventory.Items[obj.ItemID]
-					if !ok || pl.Inventory.Items[obj.ItemID].Count < obj.Count || obj.Done {
-						break
-					}
-					if pl.Inventory.Items[obj.ItemID].Count == obj.Count {
-						delete(pl.Inventory.Items, obj.ItemID)
-					} else if pl.Inventory.Items[obj.ItemID].Count > obj.Count {
-						it := pl.Inventory.Items[obj.ItemID]
-						it.Count -= obj.Count
-						pl.Inventory.Items[obj.ItemID] = it
-					}
-					obj.Done = true
+			return strings.Join(npc.Dialogue["quest_offer"], "\n"), nil, nil
+		}
+		doneCount := 0
+		for j, obj := range quest.Objectives {
+			switch obj.Type {
+			case "deliver_item":
+				invKey, _, hasItem := findInventoryKey(conf, pl.Inventory.Items, obj.ItemID)
+				if !hasItem || pl.Inventory.Items[invKey].Count < obj.Count || obj.Done {
+					break
 				}
-				if obj.Done {
-					i++
+				it := pl.Inventory.Items[invKey]
+				if it.Count == obj.Count {
+					delete(pl.Inventory.Items, invKey)
+				} else {
+					it.Count -= obj.Count
+					pl.Inventory.Items[invKey] = it
 				}
-				quest.Objectives[j] = obj
+				obj.Done = true
+				changes = append(changes, "deliver_item:"+obj.ItemID)
 			}
-			if i == len(quest.Objectives) && !quest.Finished {
-				quest.Finished = true
-				if pl.CurrentRoom.Npcs.Npcs == nil {
-					pl.CurrentRoom.Npcs.Npcs = make(map[string]structure.Npc)
-				}
-				for _, npcID := range quest.Reward.SpawnNpc {
-					if reward, ok := conf.DataGame.ListNpcs.Npcs[npcID]; ok {
-						reward.Alive = true
-						pl.CurrentRoom.Npcs.Npcs[npcID] = reward
-					}
-				}
-				for _, itemID := range quest.Reward.GiveItems {
-					if existing, ok := pl.Inventory.Items[itemID]; ok {
-						existing.Count++
-						pl.Inventory.Items[itemID] = existing
-					} else if baseItem, ok := conf.DataGame.Items.Items[itemID]; ok {
-						baseItem.Count = 1
-						pl.Inventory.Items[itemID] = baseItem
-					}
+			if obj.Done {
+				doneCount++
+			}
+			quest.Objectives[j] = obj
+		}
+		if doneCount == len(quest.Objectives) && !quest.Finished {
+			quest.Finished = true
+			changes = append(changes, "quest_complete:"+npc.QuestID)
+			if pl.CurrentRoom.Npcs.Npcs == nil {
+				pl.CurrentRoom.Npcs.Npcs = make(map[string]structure.Npc)
+			}
+			for _, npcID := range quest.Reward.SpawnNpc {
+				if reward, ok := conf.DataGame.ListNpcs.Npcs[npcID]; ok {
+					reward.Alive = true
+					pl.CurrentRoom.Npcs.Npcs[npcID] = reward
+					changes = append(changes, "spawn_npc:"+npcID)
 				}
 			}
-			pl.Quest.Quests[npc.QuestID] = quest
+			for _, itemID := range quest.Reward.GiveItems {
+				if existing, ok := pl.Inventory.Items[itemID]; ok {
+					existing.Count++
+					pl.Inventory.Items[itemID] = existing
+				} else if baseItem, ok := conf.DataGame.Items.Items[itemID]; ok {
+					baseItem.Count = 1
+					pl.Inventory.Items[itemID] = baseItem
+				}
+				changes = append(changes, "give_item:"+itemID)
+			}
 		}
-		allDone := quest.Finished
-		if allDone {
-			return strings.Join(npc.Dialogue["quest_complete"], "\n")
+		pl.Quest.Quests[npc.QuestID] = quest
+		conf.ListPlay[playerID] = pl
+		if quest.Finished {
+			return strings.Join(npc.Dialogue["quest_complete"], "\n"), changes, nil
 		}
-		return strings.Join(npc.Dialogue["quest_in_progress"], "\n")
+		return strings.Join(npc.Dialogue["quest_in_progress"], "\n"), changes, nil
 	}
-	return strings.Join(npc.Dialogue["default"], "\n")
+	return strings.Join(npc.Dialogue["default"], "\n"), nil, nil
 }
 
-func Use(conf *structure.World, playerID string, itemID string) string {
-	pl := conf.ListPlay[playerID]
-	item, ok := conf.DataGame.Items.Items[itemID]
+func Use(conf *structure.World, playerID string, itemQuery string) (string, *server.ProtoError) {
+	pl, ok := conf.ListPlay[playerID]
 	if !ok {
-		return "This item does not exist"
+		return "", server.ErrBadRequest
 	}
-	inv := pl.Inventory.Items
-	invKey := ""
-	b := false
-	for k, it := range inv {
-		if k == itemID || it.Name == item.Name {
-			invKey = k
-			b = true
-			break
-		}
+	canonID, item, exists := resolveItem(conf, itemQuery)
+	if !exists {
+		return "", server.ErrItemNotFound
 	}
-	if !b {
-		return "You dont have the item in your inventory"
+	invKey, _, hasItem := findInventoryKey(conf, pl.Inventory.Items, canonID)
+	if !hasItem {
+		return "", server.ErrItemNotInInventory
 	}
 	if item.Target == "player" {
 		for _, eff := range item.Effect {
@@ -307,57 +369,57 @@ func Use(conf *structure.World, playerID string, itemID string) string {
 		}
 	}
 	conf.ListPlay[playerID] = pl
-	return ""
+	return canonID, nil
 }
 
-func Equip(conf *structure.World, playerID string, itemID string) string {
-	pl := conf.ListPlay[playerID]
-	item, ok := conf.DataGame.Items.Items[itemID]
+func Equip(conf *structure.World, playerID string, itemQuery string) (string, *server.ProtoError) {
+	pl, ok := conf.ListPlay[playerID]
 	if !ok {
-		return "The iten does not exist"
+		return "", server.ErrBadRequest
 	}
-	inv := pl.Inventory.Items
-	b := false
-	for k, it := range inv {
-		if k == itemID || it.Name == item.Name {
-			b = true
-			break
-		}
+	canonID, _, exists := resolveItem(conf, itemQuery)
+	if !exists {
+		return "", server.ErrItemNotFound
 	}
-	if !b {
-		return "You dont have the item in your inventory"
+	invKey, _, hasItem := findInventoryKey(conf, pl.Inventory.Items, canonID)
+	if !hasItem {
+		return "", server.ErrItemNotInInventory
 	}
-	item = inv[itemID]
+	item := pl.Inventory.Items[invKey]
 	if !item.Equipable {
-		return "The object is not equipable"
+		return "", server.ErrBadRequest
 	}
 	pl.Equip = item
 	pl.Equip.Count = 1
-	if item.Count == 1 {
-		delete(pl.Inventory.Items, itemID)
+	if item.Count <= 1 {
+		delete(pl.Inventory.Items, invKey)
 	} else {
 		item.Count--
-		pl.Inventory.Items[itemID] = item
+		pl.Inventory.Items[invKey] = item
 	}
 	conf.ListPlay[playerID] = pl
-	return "you equiped the item"
+	return canonID, nil
 }
 
-func Attack(conf *structure.World, playerID string, target string) string {
-	pl := conf.ListPlay[playerID]
-	npc, ok := pl.CurrentRoom.Npcs.Npcs[target]
-	if !ok {
-		return "This npc does not exist"
+func Attack(conf *structure.World, playerID string, target string) (server.CombatResult, []string, *server.ProtoError) {
+	pl, ok := conf.ListPlay[playerID]
+	if !ok || pl.CurrentRoom == nil {
+		return server.CombatResult{}, nil, server.ErrBadRequest
+	}
+	npcID, npc, found := findNPCInRoom(pl.CurrentRoom, target)
+	if !found {
+		return server.CombatResult{}, nil, server.ErrNPCNotFound
 	}
 	if !InRange(conf, pl, npc) {
-		return "You need to be close to do this action"
+		return server.CombatResult{}, nil, server.ErrBadRequest
 	}
 	if !npc.Alive {
-		return "This npc is already dead leave him alone"
+		return server.CombatResult{}, nil, server.ErrNPCNotFound
 	}
 	if !npc.Hostile {
-		return "This npc is not hostile, please focus."
+		return server.CombatResult{}, nil, server.ErrNPCNotHostile
 	}
+
 	damage := pl.Damage
 	if pl.Equip.Name != "" {
 		for _, eff := range pl.Equip.Effect {
@@ -366,43 +428,82 @@ func Attack(conf *structure.World, playerID string, target string) string {
 			}
 		}
 	}
+
+	var changes []string
 	if damage >= npc.Stats.Hp {
 		npc.Alive = false
 		npc.Stats.Hp = 0
 		npc.Dtime = time.Now().Add(time.Duration(npc.Rtime) * time.Second)
-		if !npc.Natural {
-			delete(pl.CurrentRoom.Npcs.Npcs, target)
-		}
 		for _, drop := range npc.Drops {
 			pl.CurrentRoom.Items[drop] = structure.RoomDrop{
 				Item:  conf.DataGame.Items.Items[drop],
 				Count: 1,
 				Pos:   []float32{pl.Pos[0], pl.Pos[1]},
 			}
+			changes = append(changes, "drop:"+drop)
 		}
-		pl.CurrentRoom.Npcs.Npcs[target] = npc
-		conf.ListPlay[playerID] = pl
-		return "you killed the monster"
-	} else {
-		npc.Stats.Hp -= damage
-		pl.Health -= npc.Stats.Attack
-		if pl.Health <= 0 {
-			pl.CurrentRoom.Npcs.Npcs[target] = npc
-			pl.CurrentRoom = conf.DataGame.Rooms.Rooms[constant.SpawnRoom]
-			pl.Pos = []float32{constant.SpawnPos[0], constant.SpawnPos[1]}
-			pl.Health = constant.MaxHealthPlayer
-			conf.ListPlay[playerID] = pl
-			return "You have been defeated by the monster"
+		if !npc.Natural {
+			delete(pl.CurrentRoom.Npcs.Npcs, npcID)
 		} else {
-			pl.CurrentRoom.Npcs.Npcs[target] = npc
+			pl.CurrentRoom.Npcs.Npcs[npcID] = npc
 		}
+		changes = append(changes, "npc_killed:"+npcID)
+		conf.ListPlay[playerID] = pl
+		return server.CombatResult{
+			AttackerHP: pl.Health,
+			TargetHP:   0,
+			Damage:     damage,
+			Status:     "victory",
+		}, changes, nil
 	}
+
+	npc.Stats.Hp -= damage
+	pl.Health -= npc.Stats.Attack
+	pl.CurrentRoom.Npcs.Npcs[npcID] = npc
+	if pl.Health <= 0 {
+		pl.CurrentRoom = conf.DataGame.Rooms.Rooms[constant.SpawnRoom]
+		pl.Pos = []float32{constant.SpawnPos[0], constant.SpawnPos[1]}
+		pl.Health = constant.MaxHealthPlayer
+		conf.ListPlay[playerID] = pl
+		changes = append(changes, "player_respawn:"+constant.SpawnRoom)
+		return server.CombatResult{
+			AttackerHP:  0,
+			TargetHP:    npc.Stats.Hp,
+			Damage:      damage,
+			Status:      "defeated",
+			RespawnRoom: constant.SpawnRoom,
+		}, changes, nil
+	}
+
 	conf.ListPlay[playerID] = pl
-	return "you have attacked the monster"
+	return server.CombatResult{
+		AttackerHP: pl.Health,
+		TargetHP:   npc.Stats.Hp,
+		Damage:     damage,
+		Status:     "combat",
+	}, changes, nil
 }
 
-func Status(conf *structure.World, playerID string) string {
-	return fmt.Sprintf("[ %d / %d ]", conf.ListPlay[playerID].Health, constant.MaxHealthPlayer)
+func Status(conf *structure.World, playerID string) server.StatusData {
+	pl, ok := conf.ListPlay[playerID]
+	if !ok {
+		return server.StatusData{
+			HP:     0,
+			MaxHP:  constant.MaxHealthPlayer,
+			Status: "dead",
+		}
+	}
+	status := "healthy"
+	if pl.Health <= 0 {
+		status = "dead"
+	} else if pl.Health < constant.MaxHealthPlayer/2 {
+		status = "injured"
+	}
+	return server.StatusData{
+		HP:     pl.Health,
+		MaxHP:  constant.MaxHealthPlayer,
+		Status: status,
+	}
 }
 
 func Respawn(conf *structure.World) {
@@ -418,73 +519,86 @@ func Respawn(conf *structure.World) {
 	}
 }
 
-func Quests(conf *structure.World, playerID string) string {
+func Quests(conf *structure.World, playerID string) []server.QuestSummary {
 	pl, ok := conf.ListPlay[playerID]
 	if !ok || len(pl.Quest.Quests) == 0 {
-		return "You have no quests"
+		return []server.QuestSummary{}
 	}
 	ids := slices.Collect(maps.Keys(pl.Quest.Quests))
+	slices.Sort(ids)
 
-	lines := []string{}
+	list := make([]server.QuestSummary, 0, len(ids))
 	for _, id := range ids {
 		q := pl.Quest.Quests[id]
+		if q.Finished {
+			list = append(list, server.QuestSummary{
+				QuestID: id,
+				Status:  "completed",
+			})
+			continue
+		}
 		doneCount := 0
 		for _, obj := range q.Objectives {
 			if obj.Done {
 				doneCount++
 			}
 		}
-		status := "in_progress"
-		if q.Finished {
-			status = "completed"
-		}
-		lines = append(lines, fmt.Sprintf("- %s (%s): %s [%d/%d]", q.Title, id, status, doneCount, len(q.Objectives)))
+		list = append(list, server.QuestSummary{
+			QuestID:  id,
+			Status:   "active",
+			Progress: fmt.Sprintf("%d/%d", doneCount, len(q.Objectives)),
+		})
 	}
-	return strings.Join(lines, "\n")
+	return list
 }
 
-func Quest(conf *structure.World, playerID string, questID string) string {
+func Quest(conf *structure.World, playerID string, npcQuery string) (server.QuestData, []string, *server.ProtoError) {
 	pl, ok := conf.ListPlay[playerID]
-	if !ok {
-		return "This player does not exist"
+	if !ok || pl.CurrentRoom == nil {
+		return server.QuestData{}, nil, server.ErrBadRequest
 	}
-	q, ok := pl.Quest.Quests[questID]
-	if !ok {
-		return "You do not have this quest"
+	_, npc, found := findNPCInRoom(pl.CurrentRoom, npcQuery)
+	if !found || !npc.Alive {
+		return server.QuestData{}, nil, server.ErrNPCNotFound
+	}
+	if !InRange(conf, pl, npc) {
+		return server.QuestData{}, nil, server.ErrBadRequest
+	}
+	if npc.Role != "quest_giver" || npc.QuestID == "" {
+		return server.QuestData{}, nil, server.ErrNoQuestAvailable
+	}
+	baseQuest, exists := conf.DataGame.Quests.Quests[npc.QuestID]
+	if !exists {
+		return server.QuestData{}, nil, server.ErrNoQuestAvailable
 	}
 
-	done := []string{}
-	remaining := []string{}
-	for _, obj := range q.Objectives {
-		label := obj.ItemID
-		if it, exists := conf.DataGame.Items.Items[obj.ItemID]; exists && it.Name != "" {
-			label = it.Name
+	var changes []string
+	status := "available"
+	if existing, started := pl.Quest.Quests[npc.QuestID]; started {
+		if existing.Finished {
+			return server.QuestData{}, nil, server.ErrNoQuestAvailable
 		}
-		line := fmt.Sprintf("  - %s: %d %s", obj.Type, obj.Count, label)
-		if obj.Done {
-			done = append(done, line)
-		} else {
-			remaining = append(remaining, line)
-		}
+		status = "active"
+	} else {
+		qCopy := baseQuest
+		qCopy.Objectives = slices.Clone(baseQuest.Objectives)
+		pl.Quest.Quests[npc.QuestID] = qCopy
+		conf.ListPlay[playerID] = pl
+		changes = append(changes, "quest_accepted:"+npc.QuestID)
 	}
 
-	status := "in_progress"
-	if q.Finished {
-		status = "completed"
+	rewardParts := []string{}
+	rewardParts = append(rewardParts, baseQuest.Reward.GiveItems...)
+	rewardParts = append(rewardParts, baseQuest.Reward.SpawnNpc...)
+	reward := strings.Join(rewardParts, ", ")
+	if reward == "" {
+		reward = baseQuest.Reward.Message
 	}
 
-	out := []string{fmt.Sprintf("%s (%s) - %s", q.Title, questID, status)}
-	out = append(out, "Completed objectives:")
-	if len(done) == 0 {
-		out = append(out, "  - none")
-	} else {
-		out = append(out, done...)
-	}
-	out = append(out, "Remaining objectives:")
-	if len(remaining) == 0 {
-		out = append(out, "  - none")
-	} else {
-		out = append(out, remaining...)
-	}
-	return strings.Join(out, "\n")
+	return server.QuestData{
+		QuestID:     npc.QuestID,
+		Description: baseQuest.Description,
+		Reward:      reward,
+		Status:      status,
+	}, changes, nil
 }

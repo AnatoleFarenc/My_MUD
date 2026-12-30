@@ -97,7 +97,7 @@ type Room struct {
 	Exits       map[string]string    `yaml:"exits"`
 	PosExits    map[string][]float32 `yaml:"pos_exits"`
 	Spawns      []Spawn              `yaml:"spawns"`
-	Items       map[string]RoomDrop
+	Items       map[string]RoomDrop  `yaml:"-"`
 	NItem       int
 	Npcs        ListNpcs
 }
