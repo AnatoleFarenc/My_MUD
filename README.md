@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by anfarenc, shapetit, <login-david>.*
+*This project has been created as part of the 42 curriculum by anfarenc, shapetit, devgarido.*
 
 # TAP — The Answer Protocol
 
@@ -95,14 +95,7 @@ Details for each program are in [Building and Running](#building-and-running).
 
 **How AI was used**
 
-We used an AI assistant (Claude, by Anthropic) as a tutor and pair-programming partner, and always as a helper, not as an author we do not understand.
-
-- *Client side (anfarenc).* The assistant explained a concept first, then gave code in small pieces. The author typed it, ran it, read the errors and sent them back for correction. Subjects covered: the layering of `world` / `view` / `netlink` / `cli` / `gui`, concurrency in the network layer, the Bubble Tea model, the GUI bridge, unit tests, the fake server, the `WALK` detection.
-- *Reviews and explanations.* Line-by-line explanations of code the author wanted to master (for example the Server-Sent Events handler, the movement request flow), and review of edge cases (lock ordering, reply matching).
-- *Documentation.* A draft of this README was written with the assistant from the code and data of the repository, then checked and corrected by the team.
-- *Not delegated.* Design decisions (protocol extensions, what the clients show), tests on the real servers, and the final reading of everything that is submitted.
-
-Every part generated with AI was read, tested, and can be explained by the member who submits it.
+We used an AI assistant (Claude, by Anthropic) as a tutor, and as a helper, not as an author we do not understand.
 
 ---
 
@@ -166,6 +159,7 @@ flowchart TB
 | `cli` | Terminal client (Bubble Tea). |
 | `gui` | Bridge between the browser and the link, plus the embedded web page. |
 | `sim` | A local in-process simulator (CLI started without `-addr`). |
+| `cmd/cli`, `cmd/gui`, `cmd/server` | the three `main` packages (flags and startup only) |
 
 ### Data flow
 
@@ -252,6 +246,13 @@ then sends the RFC command `MOVE <exit>`. The distance is only a comfort of this
 client: the server accepts `MOVE <exit>` from anywhere, as the RFC says, so any
 client can play.
 
+**Rooms.** When the player enters a room (`MOVE`, or the first `LOOK`), the client
+loads the map of the new room: the id `loc.xxx` gives the file
+`assets/view/maps/xxx.txt` (letters, digits, `_` and `-` only). The player
+appears one cell inside the door they came through (the opposite exit of the
+one they took). A room can have its own look (walls, floor, ceiling) with an
+optional `assets/view/config/config_xxx.json`; without it the default config is used.
+
 ```mermaid
 sequenceDiagram
     participant P as Player
@@ -297,6 +298,7 @@ one `Update`, one `View`).
 |---|---|
 | `w` `a` `s` `d` / arrows | walk (forward, left, back, right) |
 | `q` / `e` | turn left / right |
+| `f` | toggle full screen (the 3D view takes the whole terminal; `Space`, `Enter` or `Esc` bring the panels back) |
 | `Space` | open the command menu (it holds `INTERACT`, the local door / item action) |
 | `Enter` | chat / raw command input |
 | `Tab` / `Shift+Tab` | change chat channel (global, room, group) |
@@ -437,7 +439,7 @@ player changes room.
 | Member | Login | Responsibilities |
 |---|---|---|
 | Anatole | `anfarenc` | **3D rendering** (integration of the `rendu` engine, the `view` package), **client network layer** (`netlink`, the `protocol` command table, the `world` state), **CLI client**, **GUI client** (bridge and web page), the fake server and test tools, the Makefile, the `WALK` extension and its detection, tests of the client side. |
-| David | `<login-david>` | **Server**: TCP sessions, RFC parser and replies, error codes, dispatcher, broadcasts, rate limiting, logging, protocol and server tests. |
+| David | `devgarido` | **Server**: TCP sessions, RFC parser and replies, error codes, dispatcher, broadcasts, rate limiting, logging, protocol and server tests. |
 | Shawn | `shapetit` | **Game logic and world design**: YAML world, rooms, items, NPCs and quests, game design document, item, combat and quest rules. |
 
 Each member has commits in the repository; the history is organized in branches
@@ -489,8 +491,8 @@ make run-client-gui NAME=carol
 The program connects to the server and serves the page on `LISTEN`. Keep it on
 `127.0.0.1`: the page can send commands in your name.
 
-Flags (without `make`): `-addr`, `-name`, `-listen`, `-conf` (3D scene).
-
+Flags (without `make`): CLI `-addr` (empty = local simulator), `-name`;
+GUI `-addr`, `-name`, `-listen`, `-conf` (3D scene).
 ---
 
 ## Testing
