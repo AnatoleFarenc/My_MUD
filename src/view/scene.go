@@ -30,7 +30,7 @@ const (
 const (
 	doorSprite = "../sprites/entities/door.png"
 	doorHeight = 1.0
-	doorRadius = 0.1
+	doorRadius = 0.3
 )
 
 type Scene struct {
