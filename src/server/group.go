@@ -145,6 +145,8 @@ func (s *Server) leaveGroupLocked(c *client) {
 	}
 	if g.leader == c.username {
 		g.leader = g.members[0].username
+		// Old invites carry the previous leader's name; clear them so stale invites cannot linger.
+		clear(g.invites)
 	}
 	s.broadcastGroupLocked(g, FormatEvt("GROUP", "LEAVE", c.username))
 }

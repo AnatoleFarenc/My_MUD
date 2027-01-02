@@ -13,6 +13,7 @@ const (
 	sendQueueSize = 64
 	readBufSize   = 4096
 	maxDrainBytes = 64 * 1024
+	writeTimeout  = 5 * time.Second
 )
 
 var errDrainLimit = errors.New("line drain limit exceeded")
@@ -93,6 +94,7 @@ func (c *client) writeLoop() {
 				c.close()
 				return
 			}
+			_ = c.conn.SetWriteDeadline(time.Now().Add(writeTimeout))
 			if _, err := io.WriteString(c.conn, msg); err != nil {
 				c.close()
 				return

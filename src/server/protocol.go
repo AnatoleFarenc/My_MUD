@@ -77,13 +77,14 @@ type LookData struct {
 	NPCs    []string `json:"npcs"`
 }
 
-// CombatResult matches RFC 5.4.5 (ATTACK). RespawnRoom and DefeatedNPCID are omitted from JSON.
+// CombatResult matches RFC 5.4.5 (ATTACK).
+// RespawnRoom is omitted unless the player died and respawned; DefeatedNPCID is internal for EVT ROOM NPC GONE.
 type CombatResult struct {
 	AttackerHP    int    `json:"attacker_hp"`
 	TargetHP      int    `json:"target_hp"`
 	Damage        int    `json:"damage"`
 	Status        string `json:"status"`
-	RespawnRoom   string `json:"-"`
+	RespawnRoom   string `json:"respawn_room,omitempty"`
 	DefeatedNPCID string `json:"-"`
 }
 
@@ -139,9 +140,12 @@ func ParseLine(raw string) (Command, *ProtoError) {
 	}, nil
 }
 
-// ValidateUsername checks that a username is non-empty, valid UTF-8, single-token, and bounded.
+// ValidateUsername checks that a username is non-empty, valid UTF-8, single-token, bounded, and not reserved.
 func ValidateUsername(name string) bool {
 	if name == "" || !utf8.ValidString(name) || utf8.RuneCountInString(name) > MaxUsernameRunes {
+		return false
+	}
+	if strings.EqualFold(name, "SERVER") {
 		return false
 	}
 	for _, r := range name {

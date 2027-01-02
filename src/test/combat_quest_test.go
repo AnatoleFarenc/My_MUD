@@ -146,7 +146,7 @@ func TestCombatStatusQuestUseAndRespawn(t *testing.T) {
 	alice.send("ATTACK npc.lost\n")
 	var res server.CombatResult
 	line := alice.readLine()
-	if !strings.HasPrefix(line, "OK ") || strings.Contains(line, "RespawnRoom") {
+	if !strings.HasPrefix(line, "OK ") || strings.Contains(line, "respawn_room") {
 		t.Fatalf("ATTACK reply = %q", line)
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "OK "))), &res); err != nil {

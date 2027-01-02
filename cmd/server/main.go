@@ -28,7 +28,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		<-ctx.Done()
 		log.Info("server_shutting_down")
 		_ = srv.Close()
@@ -37,5 +39,8 @@ func main() {
 	if err := srv.Serve(ln); err != nil {
 		log.Error("serve_failed", "err", err.Error())
 		os.Exit(1)
+	}
+	if ctx.Err() != nil {
+		<-shutdownDone
 	}
 }

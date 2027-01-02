@@ -313,7 +313,10 @@ func (s *Server) handleAttackLocked(c *client, args string) {
 		if targetID == "" {
 			targetID = args
 		}
-		s.broadcastRoomLocked(oldRoom, nil, FormatEvt("ROOM", "NPC", "GONE", targetID))
+		// Only emit GONE for single-token canonical IDs (netlink requires 2 tokens after NPC).
+		if targetID != "" && !strings.ContainsAny(targetID, " \t") {
+			s.broadcastRoomLocked(oldRoom, nil, FormatEvt("ROOM", "NPC", "GONE", targetID))
+		}
 	}
 
 	if res.RespawnRoom != "" && res.RespawnRoom != oldRoom {

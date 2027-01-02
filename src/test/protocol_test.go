@@ -66,7 +66,7 @@ func TestValidateUsername(t *testing.T) {
 			t.Fatalf("ValidateUsername(%q) = false, want true", u)
 		}
 	}
-	invalid := []string{"", "alice bob", "alice\tbob", "ali\x1bce", strings.Repeat("a", server.MaxUsernameRunes+1), "\xff"}
+	invalid := []string{"", "SERVER", "server", "alice bob", "alice\tbob", "ali\x1bce", strings.Repeat("a", server.MaxUsernameRunes+1), "\xff"}
 	for _, u := range invalid {
 		if server.ValidateUsername(u) {
 			t.Fatalf("ValidateUsername(%q) = true, want false", u)

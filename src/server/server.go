@@ -18,15 +18,17 @@ type Server struct {
 	world World
 	log   *Logger
 
-	mu          sync.Mutex
-	clients     map[*client]struct{}
-	byName      map[string]*client
-	groups      map[string]*group
-	nextGroupID int
-	limits      RateLimits
-	ipLimiters  map[string]*tokenBucket
-	ln          net.Listener
-	closed      bool
+	mu               sync.Mutex
+	clients          map[*client]struct{}
+	byName           map[string]*client
+	groups           map[string]*group
+	nextGroupID      int
+	limits           RateLimits
+	ipLimiters       map[string]*tokenBucket
+	connDropped      int
+	lastConnAbuseLog time.Time
+	ln               net.Listener
+	closed           bool
 
 	wg sync.WaitGroup
 }
@@ -44,17 +46,6 @@ func NewServer(world World, log *Logger) *Server {
 		limits:     DefaultRateLimits(),
 		ipLimiters: make(map[string]*tokenBucket),
 	}
-}
-
-func (s *Server) ListenAndServe(addr string) error {
-	if addr == "" {
-		addr = DefaultAddr
-	}
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		return err
-	}
-	return s.Serve(ln)
 }
 
 func (s *Server) Serve(ln net.Listener) error {
@@ -80,7 +71,16 @@ func (s *Server) Serve(ln net.Listener) error {
 			s.log.Error("accept_error", "err", err.Error())
 			continue
 		}
+		// Guard wg.Add under s.mu so Close() cannot start wg.Wait() concurrently with Add(1).
+		s.mu.Lock()
+		if s.closed {
+			s.mu.Unlock()
+			_ = conn.Close()
+			return nil
+		}
 		s.wg.Add(1)
+		s.mu.Unlock()
+
 		go func(c net.Conn) {
 			defer s.wg.Done()
 			s.handleConn(c)
@@ -148,8 +148,12 @@ func (s *Server) handleConn(conn net.Conn) {
 		raw, tooLong, err := readLineLimited(reader, MaxLineBytes)
 		if err != nil {
 			if errors.Is(err, errDrainLimit) {
-				s.sendErr(c, "", ErrLineTooLong)
+				s.mu.Lock()
+				s.log.ResponseErr(c.ip, c.username, "", ErrLineTooLong)
+				s.mu.Unlock()
 				reason = "line_too_long"
+				c.sendAndClose(ErrLineTooLong.Line())
+				<-c.writeDone
 			} else if !errors.Is(err, io.EOF) && !errors.Is(err, net.ErrClosed) {
 				reason = "read_error"
 			}

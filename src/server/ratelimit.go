@@ -12,9 +12,10 @@ const (
 	ipLimiterIdleTTL = time.Minute
 )
 
-// RateLimits configures per-IP connection and per-client command/WALK token buckets.
+// RateLimits configures per-IP connection, max concurrent connections, and per-client command/WALK token buckets.
 // Zero or negative values disable the corresponding limiter.
 type RateLimits struct {
+	MaxConns   int
 	ConnPerSec float64
 	ConnBurst  int
 	CmdPerSec  float64
@@ -25,6 +26,7 @@ type RateLimits struct {
 
 func DefaultRateLimits() RateLimits {
 	return RateLimits{
+		MaxConns:   256,
 		ConnPerSec: 15,
 		ConnBurst:  40,
 		CmdPerSec:  20,
@@ -83,6 +85,10 @@ func remoteHost(addr string) string {
 }
 
 func (s *Server) allowConnLocked(remoteAddr string, now time.Time) bool {
+	if s.limits.MaxConns > 0 && len(s.clients) >= s.limits.MaxConns {
+		s.logConnAbuseLocked("max_connections", remoteAddr, fmt.Sprintf("active=%d", len(s.clients)), now)
+		return false
+	}
 	if s.limits.ConnPerSec <= 0 || s.limits.ConnBurst <= 0 {
 		return true
 	}
@@ -104,8 +110,17 @@ func (s *Server) allowConnLocked(remoteAddr string, now time.Time) bool {
 	if b.allow(now) {
 		return true
 	}
-	s.log.Abuse("rapid_connections", remoteAddr, "", "ip="+host)
+	s.logConnAbuseLocked("rapid_connections", remoteAddr, "ip="+host, now)
 	return false
+}
+
+func (s *Server) logConnAbuseLocked(kind, remoteAddr, detail string, now time.Time) {
+	s.connDropped++
+	if s.lastConnAbuseLog.IsZero() || now.Sub(s.lastConnAbuseLog) >= abuseLogInterval {
+		s.log.Abuse(kind, remoteAddr, "", fmt.Sprintf("dropped=%d %s", s.connDropped, detail))
+		s.connDropped = 0
+		s.lastConnAbuseLog = now
+	}
 }
 
 func (s *Server) allowCmdLocked(c *client, cmdName string, now time.Time) bool {
