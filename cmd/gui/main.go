@@ -1,16 +1,16 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
-	"time"
-	"context"
-	"errors"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"tap/src/gui"
 	"tap/src/netlink"
