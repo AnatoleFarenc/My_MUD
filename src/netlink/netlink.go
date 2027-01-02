@@ -17,7 +17,7 @@ const dialTimeout = 5 * time.Second
 const walkEvery = 200 * time.Millisecond
 
 const (
-	walkUnknown     walkMode = iota
+	walkUnknown walkMode = iota
 	walkProbing
 	walkSupported
 	walkUnsupported

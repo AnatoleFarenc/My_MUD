@@ -281,11 +281,11 @@ func (c *client) handle(line string) (quit bool) {
 }
 
 const (
-	startHP    = 80
-	hitDamage  = 10 // what we deal to the goblin
-	hitBack    = 5  // what it deals to us
-	goblinHP   = 40
-	herbsQuest = "fetch_herbs"
+	startHP     = 80
+	hitDamage   = 10 // what we deal to the goblin
+	hitBack     = 5  // what it deals to us
+	goblinHP    = 40
+	herbsQuest  = "fetch_herbs"
 	respawnRoom = "loc.bakery"
 )
 
