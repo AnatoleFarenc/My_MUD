@@ -286,6 +286,7 @@ const (
 	hitBack    = 5  // what it deals to us
 	goblinHP   = 40
 	herbsQuest = "fetch_herbs"
+	respawnRoom = "loc.bakery"
 )
 
 // combatLasts is how long the status stays "combat" after a blow.
@@ -329,11 +330,27 @@ func (c *client) attack(r *room, query string) {
 	} else {
 		c.hp.Store(max(c.hp.Load()-hitBack, 0))
 	}
-	c.send(jsonLine(map[string]any{
+	reply := map[string]any{
 		"attacker_hp": c.hp.Load(), "target_hp": c.targetHP[id], "damage": hitDamage, "status": status,
-	}))
+	}
+	died := status != "victory" && c.hp.Load() == 0
+	if died { // like the real server: back to life in the respawn room
+		c.hp.Store(startHP)
+		reply["attacker_hp"] = startHP
+		reply["status"] = "respawned"
+		reply["respawn_room"] = respawnRoom
+	}
+	c.send(jsonLine(reply))
 	if status == "victory" {
 		c.send("EVT ROOM NPC GONE " + id)
+	}
+	if died && c.room != respawnRoom {
+		c.srv.tellRoom(c.room, c, "EVT ROOM PRESENCE LEAVE "+c.name)
+		c.srv.mu.Lock() // other connections read our room
+		c.room = respawnRoom
+		c.placed = false // we are somewhere else now
+		c.srv.mu.Unlock()
+		c.srv.tellRoom(respawnRoom, c, "EVT ROOM PRESENCE ENTER "+c.name)
 	}
 }
 
