@@ -197,7 +197,7 @@ func TestItemDoesNotBlock(t *testing.T) {
 	}
 }
 
-func TestDoorIsDrawnAndDoesNotBlock(t *testing.T) {
+func TestDoorIsDrawnAndIsSolid(t *testing.T) {
 	s, st := newTest(t)
 	base := s.Frame(80, 24, st)
 
@@ -205,11 +205,22 @@ func TestDoorIsDrawnAndDoesNotBlock(t *testing.T) {
 	if s.Frame(80, 24, st) == base {
 		t.Fatal("a door in front of the camera is not drawn")
 	}
-	if !s.Collider().Walkable(4.5, 5.0) {
-		t.Fatal("a door must not block the player")
-	}
 	if _, ok := s.cfg.Entities["door:d1"]; !ok {
 		t.Error("door entity missing in the engine")
+	}
+	// The door fills its wall opening: the player goes through it with
+	// INTERACT (MOVE), never by walking.
+	if s.Collider().Walkable(4.5, 5.0) {
+		t.Fatal("a door is solid: the player must not walk through it")
+	}
+	// ... but he can still stand next to it, and the door is then in reach.
+	near := 5.0 - doorRadius - 0.1
+	if !s.Collider().Walkable(4.5, near) {
+		t.Fatalf("the player must be able to stand in front of the door (y=%.2f)", near)
+	}
+	st.Apply(world.SelfMoved{X: 4.5, Y: near})
+	if tg, ok := st.NearestTarget(); !ok || tg.Kind != world.TargetDoor {
+		t.Fatalf("a door must be in reach from its hitbox edge, got %+v %v", tg, ok)
 	}
 }
 
