@@ -1,0 +1,45 @@
+<!doctype html>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TAP</title>
+    <link rel="stylesheet" href="/style.css">
+    <div id="top">
+    <div id="view" class="panel"><img id="scene" alt="3D view"></div>
+    <div id="chatcol">
+        <div id="chat" class="panel"><h2>Chat</h2></div>
+        <div id="chatbar">
+            <button id="channel" class="panel" type="button">GLOBAL</button>
+            <form id="f" class="panel">
+                <input id="cmd" maxlength="150" placeholder="message, or /COMMAND" autocomplete="off">
+            </form>
+        </div>
+    </div>
+    </div>
+    </div>
+
+    <div id="bottom">
+    <div id="menu" class="panel">
+        <h2>Commands</h2>
+        <div id="menu-body">
+            <div id="menu-list"></div>
+            <div id="cascade"></div>
+        </div>
+    </div>
+    <div id="logp" class="panel"><h2>Log</h2></div>
+   <div id="info" class="panel"><h2>Info</h2><div id="info-body"></div></div>
+    </div>
+    <div id="dialogue" hidden>
+    <div id="dialogue-box" class="panel">
+        <h2 id="dialogue-npc"></h2>
+        <p id="dialogue-text"></p>
+        <button id="dialogue-close" class="act" type="button">Close</button>
+    </div>
+    </div>
+    <div id="help">w a s d / arrows walk   q e turn   Space menu (INTERACT)   Enter chat/cmd</div>
+    <script src="/commands.js"></script>
+    <script src="/app.js"></script>
+    <script src="/info.js"></script>
+    <script src="/dialogue.js"></script>
+    <script src="/menu.js"></script>
+    <script src="/keys.js"></script>
+</html>

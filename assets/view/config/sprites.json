@@ -1,0 +1,8 @@
+{
+  "items": {
+    "default": "../sprites/entities/key.png"
+  },
+  "npcs": {
+    "default": "../sprites/player/player.png"
+  }
+}
