@@ -136,6 +136,8 @@ func TestTranslateNPCReplies(t *testing.T) {
 			[]world.Event{world.Notice{Text: "ATTACK: {}"}}},
 		{"attack not json is shown as it came", protocol.OKMsg{Data: `You hit the goblin`}, "ATTACK",
 			[]world.Event{world.Notice{Text: "ATTACK: You hit the goblin"}}},
+		{"death sends the player to the respawn room", protocol.OKMsg{Data: `{"attacker_hp": 100, "damage": 30, "status": "healthy", "respawn_room": "loc.lobby"}`}, "ATTACK",
+			[]world.Event{world.Notice{Text: "ATTACK: damage 30, you 100 hp, healthy"}, world.HPChanged{HP: 100, Condition: "healthy"}, world.RoomChanged{ID: "loc.lobby"}}},
 		{"quest", protocol.OKMsg{Data: `{"quest_id": "fetch_herbs", "description": "Bring me 3 healing herbs", "reward": "gold_coin", "status": "available"}`}, "QUEST",
 			[]world.Event{world.Notice{Text: "QUEST fetch_herbs [available]: Bring me 3 healing herbs (reward: gold_coin)"}}},
 		{"quest with few fields", protocol.OKMsg{Data: `{"quest_id": "q1"}`}, "QUEST",

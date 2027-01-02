@@ -9,10 +9,11 @@ import (
 )
 
 type combartReply struct {
-	AttackerHP *int   `json:"attacker_hp"`
-	TargetHP   *int   `json:"target_hp"`
-	Damage     *int   `json:"damage"`
-	Status     string `json:"status"`
+	AttackerHP  *int   `json:"attacker_hp"`
+	TargetHP    *int   `json:"target_hp"`
+	Damage      *int   `json:"damage"`
+	Status      string `json:"status"`
+	RespawnRoom string `json:"respawn_room"`
 }
 
 type questReply struct {
@@ -47,6 +48,9 @@ func translateCombat(data string) ([]world.Event, bool) {
 	evs := notice("ATTACK: " + strings.Join(parts, ", "))
 	if r.AttackerHP != nil {
 		evs = append(evs, world.HPChanged{HP: *r.AttackerHP, Condition: r.Status})
+	}
+	if r.RespawnRoom != "" {
+		evs = append(evs, world.RoomChanged{ID: r.RespawnRoom})
 	}
 	return evs, true
 }
