@@ -66,10 +66,20 @@ func (s *Server) dispatchWorldLocked(c *client, cmd Command) {
 		s.handleTakeLocked(c, cmd.Args)
 	case "DROP":
 		s.handleDropLocked(c, cmd.Args)
+	case "USE":
+		s.handleUseLocked(c, cmd.Args)
 	case "INVENTORY":
 		s.handleInventoryLocked(c, cmd.Args)
 	case "TALK":
 		s.handleTalkLocked(c, cmd.Args)
+	case "ATTACK":
+		s.handleAttackLocked(c, cmd.Args)
+	case "STATUS":
+		s.handleStatusLocked(c, cmd.Args)
+	case "QUEST":
+		s.handleQuestLocked(c, cmd.Args)
+	case "QUESTS":
+		s.handleQuestsLocked(c, cmd.Args)
 	}
 }
 
@@ -91,6 +101,8 @@ func (s *Server) handleLookLocked(c *client, args string) {
 	}
 	s.log.ResponseOK(c.ip, c.username, "LOOK", c.room)
 	c.enqueue(line)
+	s.sendRoomPositionsLocked(c)
+	s.sendRoomEntitiesLocked(c)
 }
 
 func (s *Server) handleMoveLocked(c *client, args string) {
@@ -104,6 +116,7 @@ func (s *Server) handleMoveLocked(c *client, args string) {
 		return
 	}
 	c.room = newRoom
+	c.placed = false
 	s.log.WorldEvent("move", c.username, newRoom, oldRoom+"->"+newRoom)
 	s.log.ResponseOK(c.ip, c.username, "MOVE", "room="+newRoom)
 	c.enqueue(FormatOK("room=" + newRoom))
@@ -111,6 +124,40 @@ func (s *Server) handleMoveLocked(c *client, args string) {
 	if oldRoom != newRoom {
 		s.broadcastRoomLocked(oldRoom, c, FormatEvt("ROOM", "PRESENCE", "LEAVE", c.username))
 		s.broadcastRoomLocked(newRoom, c, FormatEvt("ROOM", "PRESENCE", "ENTER", c.username))
+		s.sendRoomPositionsLocked(c)
+	}
+}
+
+// sendRoomPositionsLocked informs c of the coordinates of other players in c.room who have walked.
+func (s *Server) sendRoomPositionsLocked(c *client) {
+	names := make([]string, 0)
+	for o := range s.clients {
+		if o != c && o.username != "" && o.room == c.room && o.placed {
+			names = append(names, o.username)
+		}
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if x, y, ok := s.world.Position(name); ok {
+			c.enqueue(FormatEvt("ROOM", "POS", name, fmt.Sprintf("%.2f", x), fmt.Sprintf("%.2f", y)))
+		}
+	}
+}
+
+func entityType(id string) string {
+	if i := strings.LastIndexByte(id, '.'); i >= 0 && i+1 < len(id) {
+		return id[i+1:]
+	}
+	return id
+}
+
+func formatEntitySpawn(kind, id string, x, y float64) string {
+	return FormatEvt("ROOM", kind, "SPAWN", id, entityType(id), fmt.Sprintf("%.2f", x), fmt.Sprintf("%.2f", y))
+}
+
+func (s *Server) sendRoomEntitiesLocked(c *client) {
+	for _, e := range s.world.RoomEntities(c.room) {
+		c.enqueue(formatEntitySpawn(e.Kind, e.ID, e.X, e.Y))
 	}
 }
 
@@ -135,6 +182,7 @@ func (s *Server) handleWalkLocked(c *client, args string) {
 		c.enqueue(evt)
 		return
 	}
+	c.placed = true
 	s.broadcastRoomLocked(c.room, c, evt)
 }
 
@@ -151,6 +199,7 @@ func (s *Server) handleTakeLocked(c *client, args string) {
 	s.log.WorldEvent("take", c.username, c.room, itemID)
 	s.log.ResponseOK(c.ip, c.username, "TAKE", "taken="+itemID)
 	c.enqueue(FormatOK("taken=" + itemID))
+	s.broadcastRoomLocked(c.room, nil, FormatEvt("ROOM", "ITEM", "GONE", itemID))
 }
 
 func (s *Server) handleDropLocked(c *client, args string) {
@@ -166,6 +215,11 @@ func (s *Server) handleDropLocked(c *client, args string) {
 	s.log.WorldEvent("drop", c.username, c.room, itemID)
 	s.log.ResponseOK(c.ip, c.username, "DROP", "dropped="+itemID)
 	c.enqueue(FormatOK("dropped=" + itemID))
+	x, y, ok := s.world.Position(c.username)
+	if !ok {
+		x, y = 1.5, 1.5
+	}
+	s.broadcastRoomLocked(c.room, nil, formatEntitySpawn("ITEM", itemID, x, y))
 }
 
 func (s *Server) handleInventoryLocked(c *client, args string) {
@@ -204,6 +258,128 @@ func (s *Server) handleTalkLocked(c *client, args string) {
 	}
 	s.log.ResponseOK(c.ip, c.username, "TALK", clean)
 	c.enqueue(FormatOK(clean))
+}
+
+func (s *Server) handleUseLocked(c *client, args string) {
+	if args == "" {
+		s.sendErrLocked(c, "USE", ErrBadRequest)
+		return
+	}
+	itemID, changes, perr := s.world.Use(c.username, args)
+	if perr != nil {
+		s.sendErrLocked(c, "USE", perr)
+		return
+	}
+	s.log.WorldEvent("use", c.username, c.room, itemID)
+	for _, ch := range changes {
+		s.log.WorldEvent("use_effect", c.username, c.room, ch)
+	}
+	s.log.ResponseOK(c.ip, c.username, "USE", "used="+itemID)
+	c.enqueue(FormatOK("used=" + itemID))
+}
+
+func (s *Server) handleAttackLocked(c *client, args string) {
+	if args == "" {
+		s.sendErrLocked(c, "ATTACK", ErrBadRequest)
+		return
+	}
+	oldRoom := c.room
+	res, changes, perr := s.world.Attack(c.username, args)
+	if perr != nil {
+		s.sendErrLocked(c, "ATTACK", perr)
+		return
+	}
+	line, err := FormatOKJSON(res)
+	if err != nil {
+		s.sendErrLocked(c, "ATTACK", &ProtoError{901, "SEND_FAILED"})
+		return
+	}
+	detail := fmt.Sprintf("target=%s dmg=%d target_hp=%d attacker_hp=%d status=%s",
+		args, res.Damage, res.TargetHP, res.AttackerHP, res.Status)
+	s.log.WorldEvent("combat", c.username, oldRoom, detail)
+	for _, ch := range changes {
+		s.log.WorldEvent("combat_effect", c.username, oldRoom, ch)
+	}
+	s.log.ResponseOK(c.ip, c.username, "ATTACK", detail)
+	c.enqueue(line)
+
+	// Broadcast combat summary using RFC-compliant ROOM CHAT so every TAP client can display it.
+	summary := fmt.Sprintf("%s attacked %s (damage=%d, target_hp=%d, status=%s)",
+		c.username, args, res.Damage, res.TargetHP, res.Status)
+	s.broadcastRoomLocked(oldRoom, c, FormatEvt("ROOM", "CHAT", "SERVER", summary))
+
+	if res.TargetHP <= 0 {
+		targetID := res.DefeatedNPCID
+		if targetID == "" {
+			targetID = args
+		}
+		s.broadcastRoomLocked(oldRoom, nil, FormatEvt("ROOM", "NPC", "GONE", targetID))
+	}
+
+	if res.RespawnRoom != "" && res.RespawnRoom != oldRoom {
+		c.room = res.RespawnRoom
+		c.placed = false
+		s.log.WorldEvent("respawn", c.username, res.RespawnRoom, oldRoom+"->"+res.RespawnRoom)
+		s.broadcastRoomLocked(oldRoom, c, FormatEvt("ROOM", "PRESENCE", "LEAVE", c.username))
+		s.broadcastRoomLocked(res.RespawnRoom, c, FormatEvt("ROOM", "PRESENCE", "ENTER", c.username))
+		s.sendRoomPositionsLocked(c)
+	}
+}
+
+func (s *Server) handleStatusLocked(c *client, args string) {
+	if args != "" {
+		s.sendErrLocked(c, "STATUS", ErrBadRequest)
+		return
+	}
+	st := s.world.Status(c.username)
+	line, err := FormatOKJSON(st)
+	if err != nil {
+		s.sendErrLocked(c, "STATUS", &ProtoError{901, "SEND_FAILED"})
+		return
+	}
+	s.log.ResponseOK(c.ip, c.username, "STATUS", fmt.Sprintf("%d/%d %s", st.HP, st.MaxHP, st.Status))
+	c.enqueue(line)
+}
+
+func (s *Server) handleQuestLocked(c *client, args string) {
+	if args == "" {
+		s.sendErrLocked(c, "QUEST", ErrBadRequest)
+		return
+	}
+	q, changes, perr := s.world.Quest(c.username, args)
+	if perr != nil {
+		s.sendErrLocked(c, "QUEST", perr)
+		return
+	}
+	line, err := FormatOKJSON(q)
+	if err != nil {
+		s.sendErrLocked(c, "QUEST", &ProtoError{901, "SEND_FAILED"})
+		return
+	}
+	s.log.QuestEvent("quest", c.username, q.QuestID, q.Status)
+	for _, ch := range changes {
+		s.log.QuestEvent("quest_effect", c.username, q.QuestID, ch)
+	}
+	s.log.ResponseOK(c.ip, c.username, "QUEST", q.QuestID)
+	c.enqueue(line)
+}
+
+func (s *Server) handleQuestsLocked(c *client, args string) {
+	if args != "" {
+		s.sendErrLocked(c, "QUESTS", ErrBadRequest)
+		return
+	}
+	qs := s.world.Quests(c.username)
+	if qs == nil {
+		qs = []QuestSummary{}
+	}
+	line, err := FormatOKJSON(qs)
+	if err != nil {
+		s.sendErrLocked(c, "QUESTS", &ProtoError{901, "SEND_FAILED"})
+		return
+	}
+	s.log.ResponseOK(c.ip, c.username, "QUESTS", fmt.Sprintf("count=%d", len(qs)))
+	c.enqueue(line)
 }
 
 func (s *Server) playersInRoomLocked(roomID string) []string {

@@ -50,6 +50,12 @@ func TestLookTakeDropInventoryAndTalk(t *testing.T) {
 	if !slices.Equal(look.Items, []string{"item.chrysanthemum"}) || !slices.Equal(look.NPCs, []string{"npc.lake"}) {
 		t.Fatalf("LOOK entities = items:%v npcs:%v", look.Items, look.NPCs)
 	}
+	if got := alice.readLine(); got != "EVT ROOM ITEM SPAWN item.chrysanthemum chrysanthemum 2.50 2.50\n" {
+		t.Fatalf("LOOK item spawn = %q", got)
+	}
+	if got := alice.readLine(); got != "EVT ROOM NPC SPAWN npc.lake lake 3.50 2.50\n" {
+		t.Fatalf("LOOK npc spawn = %q", got)
+	}
 
 	// Extra arg on LOOK/INVENTORY -> ERR 400 BAD_REQUEST.
 	alice.send("LOOK extra\n")
@@ -63,10 +69,16 @@ func TestLookTakeDropInventoryAndTalk(t *testing.T) {
 		t.Fatalf("empty INVENTORY = %q", got)
 	}
 
-	// TAKE by multi-word display name; bob cannot duplicate it.
+	// TAKE by multi-word display name; bob cannot duplicate it and both see ITEM GONE.
 	alice.send("TAKE White Chrysanthemums\n")
 	if got := alice.readLine(); got != "OK taken=item.chrysanthemum\n" {
 		t.Fatalf("TAKE = %q", got)
+	}
+	if got := alice.readLine(); got != "EVT ROOM ITEM GONE item.chrysanthemum\n" {
+		t.Fatalf("alice TAKE evt = %q", got)
+	}
+	if got := bob.readLine(); got != "EVT ROOM ITEM GONE item.chrysanthemum\n" {
+		t.Fatalf("bob TAKE evt = %q", got)
 	}
 	bob.send("TAKE item.chrysanthemum\n")
 	if got := bob.readLine(); got != "ERR 404 ITEM_NOT_FOUND\n" {
@@ -77,10 +89,17 @@ func TestLookTakeDropInventoryAndTalk(t *testing.T) {
 		t.Fatalf("INVENTORY = %q", got)
 	}
 
-	// DROP by canonical ID; second DROP fails.
+	// DROP by canonical ID broadcasts ITEM SPAWN to both; second DROP fails.
 	alice.send("DROP item.chrysanthemum\n")
 	if got := alice.readLine(); got != "OK dropped=item.chrysanthemum\n" {
 		t.Fatalf("DROP = %q", got)
+	}
+	wantSpawn := "EVT ROOM ITEM SPAWN item.chrysanthemum chrysanthemum 1.50 1.50\n"
+	if got := alice.readLine(); got != wantSpawn {
+		t.Fatalf("alice DROP evt = %q", got)
+	}
+	if got := bob.readLine(); got != wantSpawn {
+		t.Fatalf("bob DROP evt = %q", got)
 	}
 	alice.send("DROP item.chrysanthemum\n")
 	if got := alice.readLine(); got != "ERR 404 ITEM_NOT_IN_INVENTORY\n" {
@@ -157,5 +176,64 @@ func TestMovePresenceScoping(t *testing.T) {
 	}
 	if look.Room.ID != "loc.corridor" || !slices.Equal(look.Players, []string{"alice", "charlie"}) {
 		t.Fatalf("corridor LOOK = %+v", look)
+	}
+}
+
+func TestEntityEventsDropAtPlayerPosAndDisconnectRespawn(t *testing.T) {
+	addr, _, _, cleanup := startTestServer(t)
+	defer cleanup()
+
+	alice := connectClient(t, addr, "alice")
+	bob := connectClient(t, addr, "bob")
+	_ = alice.readLine() // ENTER bob
+	_ = alice.readLine() // STATS 2
+
+	// Alice takes item, walks to (4.75, 6.25), and drops it -> both see ITEM SPAWN at (4.75, 6.25).
+	alice.send("TAKE item.chrysanthemum\n")
+	if got := alice.readLine(); got != "OK taken=item.chrysanthemum\n" {
+		t.Fatalf("TAKE = %q", got)
+	}
+	if got := alice.readLine(); got != "EVT ROOM ITEM GONE item.chrysanthemum\n" {
+		t.Fatalf("alice ITEM GONE = %q", got)
+	}
+	if got := bob.readLine(); got != "EVT ROOM ITEM GONE item.chrysanthemum\n" {
+		t.Fatalf("bob ITEM GONE = %q", got)
+	}
+
+	alice.send("WALK 4.75 6.25\n")
+	if got := bob.readLine(); got != "EVT ROOM POS alice 4.75 6.25\n" {
+		t.Fatalf("bob WALK POS = %q", got)
+	}
+
+	alice.send("DROP item.chrysanthemum\n")
+	if got := alice.readLine(); got != "OK dropped=item.chrysanthemum\n" {
+		t.Fatalf("DROP = %q", got)
+	}
+	wantDrop := "EVT ROOM ITEM SPAWN item.chrysanthemum chrysanthemum 4.75 6.25\n"
+	if got := alice.readLine(); got != wantDrop {
+		t.Fatalf("alice DROP SPAWN = %q", got)
+	}
+	if got := bob.readLine(); got != wantDrop {
+		t.Fatalf("bob DROP SPAWN = %q", got)
+	}
+
+	// Alice takes item again, walks to (7.00, 8.50), then disconnects -> bob sees ITEM SPAWN at last pos + LEAVE.
+	alice.send("TAKE item.chrysanthemum\n")
+	_ = alice.readLine() // OK taken
+	_ = alice.readLine() // ITEM GONE
+	_ = bob.readLine()   // ITEM GONE
+
+	alice.send("WALK 7.00 8.50\n")
+	_ = bob.readLine() // POS
+
+	alice.send("QUIT\n")
+	if got := alice.readLine(); got != "OK bye\n" {
+		t.Fatalf("QUIT = %q", got)
+	}
+	if got := bob.readLine(); got != "EVT ROOM ITEM SPAWN item.chrysanthemum chrysanthemum 7.00 8.50\n" {
+		t.Fatalf("bob disconnect ITEM SPAWN = %q", got)
+	}
+	if got := bob.readLine(); got != "EVT ROOM PRESENCE LEAVE alice\n" {
+		t.Fatalf("bob disconnect LEAVE = %q", got)
 	}
 }

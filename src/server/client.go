@@ -22,6 +22,7 @@ type client struct {
 	ip               string
 	username         string      // guarded by Server.mu
 	room             string      // guarded by Server.mu
+	placed           bool        // guarded by Server.mu; true once client sent WALK in current room
 	group            *group      // guarded by Server.mu
 	removed          bool        // guarded by Server.mu
 	cmdLimiter       tokenBucket // guarded by Server.mu

@@ -74,3 +74,46 @@ func TestWorldTalk(t *testing.T) {
 		t.Fatalf("Talk missing = %v, want ErrNPCNotFound", perr)
 	}
 }
+
+func TestWorldRoomEntitiesPositions(t *testing.T) {
+	w := server.NewTestWorld()
+	w.AddPlayer("alice")
+
+	wantInitial := []server.EntityPos{
+		{Kind: "ITEM", ID: "item.chrysanthemum", X: 2.5, Y: 2.5},
+		{Kind: "NPC", ID: "npc.lake", X: 3.5, Y: 2.5},
+	}
+	if got := w.RoomEntities("loc.lobby"); !slices.Equal(got, wantInitial) {
+		t.Fatalf("initial RoomEntities = %+v, want %+v", got, wantInitial)
+	}
+
+	// Take, walk, and drop updates item position to player's coordinates.
+	if _, perr := w.Take("alice", "item.chrysanthemum"); perr != nil {
+		t.Fatalf("Take err = %v", perr)
+	}
+	w.Walk("alice", 4.5, 6.25)
+	if _, perr := w.Drop("alice", "item.chrysanthemum"); perr != nil {
+		t.Fatalf("Drop err = %v", perr)
+	}
+	wantDropped := []server.EntityPos{
+		{Kind: "ITEM", ID: "item.chrysanthemum", X: 4.5, Y: 6.25},
+		{Kind: "NPC", ID: "npc.lake", X: 3.5, Y: 2.5},
+	}
+	if got := w.RoomEntities("loc.lobby"); !slices.Equal(got, wantDropped) {
+		t.Fatalf("dropped RoomEntities = %+v, want %+v", got, wantDropped)
+	}
+
+	// Take, walk, and disconnect places returned item at player's last position.
+	if _, perr := w.Take("alice", "item.chrysanthemum"); perr != nil {
+		t.Fatalf("re-Take err = %v", perr)
+	}
+	w.Walk("alice", 7.25, 8.5)
+	w.RemovePlayer("alice")
+	wantDisconnected := []server.EntityPos{
+		{Kind: "ITEM", ID: "item.chrysanthemum", X: 7.25, Y: 8.5},
+		{Kind: "NPC", ID: "npc.lake", X: 3.5, Y: 2.5},
+	}
+	if got := w.RoomEntities("loc.lobby"); !slices.Equal(got, wantDisconnected) {
+		t.Fatalf("disconnected RoomEntities = %+v, want %+v", got, wantDisconnected)
+	}
+}

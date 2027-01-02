@@ -25,11 +25,23 @@ func TestMilestone1VerticalSlice(t *testing.T) {
 	if got := alice.readLine(); !strings.HasPrefix(got, "OK ") || !strings.Contains(got, `"loc.lobby"`) {
 		t.Fatalf("alice LOOK = %q", got)
 	}
+	if got := alice.readLine(); got != "EVT ROOM ITEM SPAWN item.chrysanthemum chrysanthemum 2.50 2.50\n" {
+		t.Fatalf("alice LOOK item spawn = %q", got)
+	}
+	if got := alice.readLine(); got != "EVT ROOM NPC SPAWN npc.lake lake 3.50 2.50\n" {
+		t.Fatalf("alice LOOK npc spawn = %q", got)
+	}
 
 	// 2. alice takes item -> disappears from LOOK and shows up in INVENTORY.
 	alice.send("TAKE White Chrysanthemums\n")
 	if got := alice.readLine(); got != "OK taken=item.chrysanthemum\n" {
 		t.Fatalf("TAKE = %q", got)
+	}
+	if got := alice.readLine(); got != "EVT ROOM ITEM GONE item.chrysanthemum\n" {
+		t.Fatalf("alice TAKE evt = %q", got)
+	}
+	if got := bob.readLine(); got != "EVT ROOM ITEM GONE item.chrysanthemum\n" {
+		t.Fatalf("bob TAKE evt = %q", got)
 	}
 	alice.send("LOOK\n")
 	var look server.LookData
@@ -38,6 +50,9 @@ func TestMilestone1VerticalSlice(t *testing.T) {
 	}
 	if len(look.Items) != 0 {
 		t.Fatalf("expected empty room items after TAKE, got %v", look.Items)
+	}
+	if got := alice.readLine(); got != "EVT ROOM NPC SPAWN npc.lake lake 3.50 2.50\n" {
+		t.Fatalf("alice second LOOK npc spawn = %q", got)
 	}
 	alice.send("INVENTORY\n")
 	if got := alice.readLine(); got != "OK [\"item.chrysanthemum\"]\n" {

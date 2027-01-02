@@ -6,6 +6,13 @@ import (
 	"strings"
 )
 
+// EntityPos describes a room entity (item or NPC) and its in-room coordinates.
+type EntityPos struct {
+	Kind string
+	ID   string
+	X, Y float64
+}
+
 // World is the contract between David's TCP server and Shawn's game logic.
 // All methods are called while the server holds its single sync.Mutex (no mutex needed inside World).
 // WHO is handled directly by Server from its active session map.
@@ -14,10 +21,13 @@ type World interface {
 	RemovePlayer(username string) (lastRoom string, droppedItems []string)
 
 	Look(roomID string, players []string) (LookData, *ProtoError)
+	RoomEntities(roomID string) []EntityPos
 	Move(username, direction string) (oldRoom, newRoom string, err *ProtoError)
 	Walk(username string, x, y float64) (curX, curY float64, ok bool)
+	Position(username string) (x, y float64, ok bool)
 	Take(username, itemQuery string) (itemID string, err *ProtoError)
 	Drop(username, itemQuery string) (itemID string, err *ProtoError)
+	Use(username, itemQuery string) (itemID string, changes []string, err *ProtoError)
 	Inventory(username string) []string
 	Talk(username, npcQuery string) (dialogue string, changes []string, err *ProtoError)
 
@@ -53,6 +63,7 @@ type TestWorld struct {
 	rooms      map[string]*testRoom
 	items      map[string]testItem
 	npcs       map[string]testNPC
+	entityPos  map[string][2]float64
 	playerRoom map[string]string
 	playerPos  map[string][2]float64
 	inventory  map[string][]string
@@ -93,6 +104,10 @@ func NewTestWorld() *TestWorld {
 				dialogue: "The water stays grey. Bring me what remains.",
 			},
 		},
+		entityPos: map[string][2]float64{
+			"item.chrysanthemum": {2.5, 2.5},
+			"npc.lake":           {3.5, 2.5},
+		},
 		playerRoom: map[string]string{},
 		playerPos:  map[string][2]float64{},
 		inventory:  map[string][]string{},
@@ -109,14 +124,50 @@ func (w *TestWorld) AddPlayer(username string) string {
 func (w *TestWorld) RemovePlayer(username string) (string, []string) {
 	roomID := w.playerRoom[username]
 	held := w.inventory[username]
+	pos, hasPos := w.playerPos[username]
+	if !hasPos {
+		pos = [2]float64{1.5, 1.5}
+	}
 	if room, ok := w.rooms[roomID]; ok && len(held) > 0 {
-		// Return unique items to the room so disconnecting cannot erase world items.
+		// Return unique items to the room at the player's last position so disconnecting cannot erase world items.
 		room.items = append(room.items, held...)
+		for _, id := range held {
+			w.entityPos[id] = pos
+		}
 	}
 	delete(w.playerRoom, username)
 	delete(w.playerPos, username)
 	delete(w.inventory, username)
 	return roomID, held
+}
+
+func (w *TestWorld) RoomEntities(roomID string) []EntityPos {
+	room, ok := w.rooms[roomID]
+	if !ok {
+		return nil
+	}
+	entities := make([]EntityPos, 0, len(room.items)+len(room.npcs))
+	for _, id := range room.items {
+		pos, ok := w.entityPos[id]
+		if !ok {
+			pos = [2]float64{1.5, 1.5}
+		}
+		entities = append(entities, EntityPos{Kind: "ITEM", ID: id, X: pos[0], Y: pos[1]})
+	}
+	for _, id := range room.npcs {
+		pos, ok := w.entityPos[id]
+		if !ok {
+			pos = [2]float64{1.5, 1.5}
+		}
+		entities = append(entities, EntityPos{Kind: "NPC", ID: id, X: pos[0], Y: pos[1]})
+	}
+	slices.SortFunc(entities, func(a, b EntityPos) int {
+		if a.Kind != b.Kind {
+			return strings.Compare(a.Kind, b.Kind)
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return entities
 }
 
 func (w *TestWorld) Look(roomID string, players []string) (LookData, *ProtoError) {
@@ -164,6 +215,11 @@ func (w *TestWorld) Walk(username string, x, y float64) (float64, float64, bool)
 	return x, y, true
 }
 
+func (w *TestWorld) Position(username string) (float64, float64, bool) {
+	pos, ok := w.playerPos[username]
+	return pos[0], pos[1], ok
+}
+
 func (w *TestWorld) Take(username, itemQuery string) (string, *ProtoError) {
 	room := w.rooms[w.playerRoom[username]]
 	if room == nil || itemQuery == "" {
@@ -192,6 +248,11 @@ func (w *TestWorld) Drop(username, itemQuery string) (string, *ProtoError) {
 	itemID := inv[idx]
 	w.inventory[username] = slices.Delete(inv, idx, idx+1)
 	room.items = append(room.items, itemID)
+	pos, ok := w.playerPos[username]
+	if !ok {
+		pos = [2]float64{1.5, 1.5}
+	}
+	w.entityPos[itemID] = pos
 	return itemID, nil
 }
 
@@ -225,6 +286,14 @@ func (w *TestWorld) findItemIndex(list []string, query string) int {
 		}
 	}
 	return -1
+}
+
+func (w *TestWorld) Use(username, itemQuery string) (string, []string, *ProtoError) {
+	inv := w.inventory[username]
+	if itemQuery == "" || w.findItemIndex(inv, itemQuery) < 0 {
+		return "", nil, ErrItemNotInInventory
+	}
+	return "", nil, ErrItemNotUsable
 }
 
 // shortcut: Milestone 2 methods return minimal defaults until Shawn's src/world is plugged in.

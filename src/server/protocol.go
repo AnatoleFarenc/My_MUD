@@ -50,6 +50,8 @@ var (
 	ErrNPCNotFound        = &ProtoError{404, "NPC_NOT_FOUND"}
 	ErrNPCNotHostile      = &ProtoError{405, "NPC_NOT_HOSTILE"}
 	ErrNoQuestAvailable   = &ProtoError{406, "NO_QUEST_AVAILABLE"}
+	ErrTooFar             = &ProtoError{407, "TOO_FAR"}
+	ErrItemNotUsable      = &ProtoError{408, "ITEM_NOT_USABLE"}
 	ErrRateLimited        = &ProtoError{429, "RATE_LIMITED"}
 )
 
@@ -75,13 +77,14 @@ type LookData struct {
 	NPCs    []string `json:"npcs"`
 }
 
-// CombatResult matches RFC 5.4.5 (ATTACK). RespawnRoom is omitted from JSON and tells the server to move the player.
+// CombatResult matches RFC 5.4.5 (ATTACK). RespawnRoom and DefeatedNPCID are omitted from JSON.
 type CombatResult struct {
-	AttackerHP  int    `json:"attacker_hp"`
-	TargetHP    int    `json:"target_hp"`
-	Damage      int    `json:"damage"`
-	Status      string `json:"status"`
-	RespawnRoom string `json:"-"`
+	AttackerHP    int    `json:"attacker_hp"`
+	TargetHP      int    `json:"target_hp"`
+	Damage        int    `json:"damage"`
+	Status        string `json:"status"`
+	RespawnRoom   string `json:"-"`
+	DefeatedNPCID string `json:"-"`
 }
 
 // StatusData matches RFC 5.4.6 (STATUS).

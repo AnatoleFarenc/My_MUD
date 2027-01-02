@@ -227,7 +227,7 @@ func (s *Server) dispatch(c *client, cmd Command) (quit bool) {
 		s.handleChatLocked(c, cmd.Args)
 	case "GROUP":
 		s.handleGroupLocked(c, cmd.Args)
-	case "LOOK", "MOVE", "TAKE", "DROP", "INVENTORY", "TALK":
+	case "LOOK", "MOVE", "TAKE", "DROP", "USE", "INVENTORY", "TALK", "ATTACK", "STATUS", "QUEST", "QUESTS":
 		s.dispatchWorldLocked(c, cmd)
 	default:
 		s.sendErrLocked(c, cmd.Name, ErrInvalidCommand)
@@ -280,8 +280,14 @@ func (s *Server) removeClientLocked(c *client, reason string) {
 	if username != "" {
 		delete(s.byName, username)
 		s.cleanupPlayerGroupsLocked(c, username)
+		var dropped []string
+		dropX, dropY := 1.5, 1.5
 		if s.world != nil {
-			lastRoom, dropped := s.world.RemovePlayer(username)
+			if x, y, ok := s.world.Position(username); ok {
+				dropX, dropY = x, y
+			}
+			var lastRoom string
+			lastRoom, dropped = s.world.RemovePlayer(username)
 			if lastRoom != "" {
 				room = lastRoom
 			}
@@ -290,6 +296,9 @@ func (s *Server) removeClientLocked(c *client, reason string) {
 			}
 		}
 		if room != "" {
+			for _, itemID := range dropped {
+				s.broadcastRoomLocked(room, c, formatEntitySpawn("ITEM", itemID, dropX, dropY))
+			}
 			s.broadcastRoomLocked(room, c, FormatEvt("ROOM", "PRESENCE", "LEAVE", username))
 		}
 		s.broadcastStatsLocked()
